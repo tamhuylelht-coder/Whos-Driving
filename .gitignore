@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data (rebuilt by src/data/*, too large for git)
+data/raw/
+data/logs/
+data/cache/
+data/processed/
+*.parquet.tmp
