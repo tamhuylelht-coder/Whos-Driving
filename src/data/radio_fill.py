@@ -285,6 +285,69 @@ def practice_backfill(model_name: str, transcribe_it: bool, shard: tuple[int, in
     log.info("practice backfill done%s", f" (shard {shard_i}/{shard_n})" if shard_n > 1 else "")
 
 
+OUT_2020 = RAW / "radio_transcripts_2020"
+
+
+def fill_2020(model_name: str, shard: tuple[int, int] = (0, 1), threads: int = 10) -> None:
+    """2020 has no OpenF1 index: take TracingInsights' clip list (audio already saved under
+    radio_audio/tracinginsights/2020), use the HF transcription where one exists (race clips),
+    transcribe the rest with Whisper. One file per session in radio_transcripts_2020/."""
+    from faster_whisper import WhisperModel
+
+    model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads)
+    hf = hf_transcripts()
+    audio = {p.name: p for p in (AUDIO / "tracinginsights" / "2020").rglob("*.mp3")}
+    files = sorted((RAW / "tracinginsights" / "team_radio").glob("2020__*.parquet"))
+    shard_i, shard_n = shard
+    for f in files[shard_i::shard_n]:
+        out = OUT_2020 / f.name
+        if out.exists():
+            continue
+        t = pd.read_parquet(f)
+        clips = pd.DataFrame({"session_stem": f.stem, "date": pd.to_datetime(t.date, utc=True, format="ISO8601"),
+                              "driver_number": pd.to_numeric(t.dNum, errors="coerce"), "recording_url": t.url})
+        df = attach_hf(clips.dropna(subset=["driver_number"]).astype({"driver_number": int}), hf)
+        for i in df.index[df.transcription.isna()]:
+            path = audio.get(df.at[i, "recording_url"].rsplit("/", 1)[-1])
+            if path is None:
+                continue
+            try:
+                res = transcribe(model, path)
+            except Exception as e:
+                log.warning("transcription failed %s: %s", path, e)
+                continue
+            for k, v in res.items():
+                df.at[i, k] = v
+            if res["transcription"]:
+                df.at[i, "transcription_source"] = f"whisper:{model_name}"
+        write_parquet(df, out)
+        log.info("2020 %s: %d clips, %d from HF, %d transcribed, %d still NULL", f.stem, len(df),
+                 (df.transcription_source == "hf_mikcil").sum(),
+                 df.transcription_source.fillna("").str.startswith("whisper").sum(), df.transcription.isna().sum())
+    log.info("2020 radio done%s", f" (shard {shard_i}/{shard_n})" if shard_n > 1 else "")
+
+
+def download_missing_audio() -> None:
+    """Save the MP3 of clips that were transcribed from the HF table (no audio was needed then),
+    so voice features can be computed for every clip. 2022 audio is gone (HTTP 403); 2021 came
+    back online in Oct 2026, so the mirror sessions are tried as well."""
+    got = failed = 0
+    files = [(f, AUDIO / f.stem) for f in sorted(OUT.glob("*.parquet"))]
+    files += [(f, AUDIO / "mirror" / f.stem) for f in sorted(OUT_MIRROR.glob("*.parquet"))]
+    for f, audio_dir in files:
+        df = pd.read_parquet(f)
+        if df.empty or "recording_url" not in df:
+            continue
+        missing = [u for u in df.recording_url if not (audio_dir / u.rsplit("/", 1)[-1]).exists()]
+        if not missing or not audio_available(missing):
+            continue
+        for u in missing:
+            ok = download(u, audio_dir / u.rsplit("/", 1)[-1])
+            got, failed = got + ok, failed + (not ok)
+        log.info("audio %s: %d missing clips fetched (total %d saved, %d failed)", f.stem, len(missing), got, failed)
+    log.info("missing audio done: %d saved, %d failed", got, failed)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     # Benchmarked on 30 clips vs the HF transcripts (CPU int8): small.en WER 0.20 at 4.8x realtime,
@@ -298,8 +361,15 @@ if __name__ == "__main__":
                          "'transcribe' also transcribes them (uses saved MP3s)")
     ap.add_argument("--shard", default="0/1", help="i/n: this process takes every n-th practice session from i")
     ap.add_argument("--threads", type=int, default=10, help="CPU threads for Whisper")
+    ap.add_argument("--year-2020", action="store_true", help="transcribe the 2020 clips (TracingInsights index)")
+    ap.add_argument("--missing-audio", action="store_true", help="download MP3s of HF-transcribed clips")
     args = ap.parse_args()
-    if args.practice_backfill:
+    if args.year_2020:
+        i, n = (int(x) for x in args.shard.split("/"))
+        fill_2020(args.model, (i, n), args.threads)
+    elif args.missing_audio:
+        download_missing_audio()
+    elif args.practice_backfill:
         i, n = (int(x) for x in args.shard.split("/"))
         practice_backfill(args.model, args.practice_backfill == "transcribe", (i, n), args.threads)
     else:
