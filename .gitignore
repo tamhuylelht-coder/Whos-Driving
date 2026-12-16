@@ -225,3 +225,8 @@ data/logs/
 data/cache/
 data/processed/
 *.parquet.tmp
+data/clean/
+data/share_drive/
+
+# Local notes
+GUIDE_DUC.md
