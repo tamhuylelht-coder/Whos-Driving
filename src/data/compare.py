@@ -1,7 +1,7 @@
 """Check the community datasets in data/raw/external against the API data: do they match,
 do they add anything, and what would be NULL after joining.
 
-Usage:  python -m src.data.compare      -> prints the numbers used in data/EXTERNAL_SOURCES.md
+Usage:  python -m src.data.compare      -> prints the numbers (summary: notebook 01, sections 3.3.7 and 8.5)
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def jolpica_table(name: str, seasons: range) -> pd.DataFrame:
     frames = []
     for s in seasons:
         path = J / name / f"{s}.parquet"
-        if not path.exists() or s == 2026:
+        if not path.exists():  # never re-download: the dataset is frozen (see FREEZE in common.py)
             write_parquet(jolpica.race_rows(f"{s}/{name}", endpoint), path)
         frames.append(pd.read_parquet(path))
     return pd.concat(frames, ignore_index=True)

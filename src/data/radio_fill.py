@@ -1,20 +1,27 @@
-"""Build one team-radio transcript table for every OpenF1 radio clip (2023+, all session types):
+"""Build the team-radio transcript tables for every radio clip of 2020-2026, all session types:
 use the HF MikCil transcription where one exists, otherwise download the MP3 and transcribe it
-locally with faster-whisper (CPU, int8).
+locally with faster-whisper (CPU, int8). The clip lists come from OpenF1 (2023+), the FastF1
+mirror (2021-22) and TracingInsights (2020).
 
-Usage:  python -m src.data.radio_fill [--model medium.en] [--wait]
+Usage:  python -m src.data.radio_fill [--wait]                          2021-2026, races/quali/sprints
+        python -m src.data.radio_fill --practice-backfill transcribe    practice and testing clips
+        python -m src.data.radio_fill --year-2020                       2020 clips
+        python -m src.data.radio_fill --missing-audio                   MP3s of the clips HF transcribed
 
   --wait   keep going until OpenF1 has team_radio files for every finished session
            (re-checks every 10 min), so it can be started while openf1.py is still running.
 
 Output:
-  data/raw/radio_audio/<session_key>/<file>.mp3         audio of clips that needed transcribing
+  data/raw/radio_audio/<session_key>/<file>.mp3         audio (2021-22: mirror/<session>/,
+                                                        2020: tracinginsights/2020/...)
   data/raw/radio_transcripts/<session_key>.parquet      one row per OpenF1 clip:
       session_key, meeting_key, driver_number, date, recording_url, transcription,
       transcription_source ('hf_mikcil' | 'whisper:<model>' | None), and for Whisper rows
       audio_duration_s, avg_logprob, no_speech_prob (confidence, for filtering later)
-2022 radio audio returns HTTP 403 and 2020-2021 has no OpenF1 index, so those stay as in the
-HF table only; anything that cannot be downloaded or transcribed is left NULL.
+  data/raw/radio_transcripts_2021_2022/<session>.parquet   same, with session_path as the session key
+  data/raw/radio_transcripts_2020/<session>.parquet        same, with session_stem as the session key
+F1 deleted almost all 2022 audio (HTTP 403), and the HF table skips 2022: those clips keep their
+index row without text. Anything else that cannot be downloaded or transcribed is also left NULL.
 """
 from __future__ import annotations
 
@@ -92,8 +99,9 @@ def transcribe(model, path) -> dict:
 
 
 def is_practice(session_name: str) -> bool:
-    """Practice and testing radio is not transcribed (low value for the project, ~23 h on CPU);
-    its clip index (who radioed when) is still saved. Run with --practice to include it."""
+    """Practice and testing sessions. A normal run saves only their clip index (who radioed when),
+    because transcribing them takes ~23 h on CPU; --practice includes them, --practice-backfill
+    adds them afterwards (this is how the current dataset got them)."""
     return bool(re.search(r"Practice|Day \d|Test", session_name))
 
 

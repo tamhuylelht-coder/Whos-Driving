@@ -1,5 +1,5 @@
 """Download the community datasets that were evaluated against the API data
-(see data/EXTERNAL_SOURCES.md for the comparison and the decision on each).
+(compare.py does the comparison; the decision on each is in notebook 01, section 3.3.7).
 
 Usage:  python -m src.data.external
 

@@ -1,4 +1,4 @@
-"""Paths and small helpers shared by the fetchers."""
+"""Paths, the freeze date and small helpers shared by the fetchers."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,10 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
+# The team works from one frozen dataset: complete up to the 2026 United States GP, Practice 2.
+# The downloaders ignore this date; progress.py and health.py use it to know what should be on disk.
+# Move it forward when the dataset is refreshed.
+FREEZE = pd.Timestamp("2026-10-24 16:00", tz="UTC")
 
 
 def setup_logging(name: str) -> logging.Logger:

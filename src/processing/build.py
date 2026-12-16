@@ -1,12 +1,12 @@
 """Build data/clean from data/raw.
 
 Usage:  python -m src.processing.build                 all tables, then telemetry
-        python -m src.processing.build --tables-only   skip telemetry (minutes instead of ~1 h)
+        python -m src.processing.build --tables-only   tables + radio audio, no telemetry (minutes instead of ~1 h)
         python -m src.processing.build --telemetry-only [--workers 6]
         python -m src.processing.build --audio-only    radio MP3s into radio_audio/ (after tables)
 
 data/clean/
-  reference/  events, sessions, session_drivers, drivers, constructors, circuits
+  reference/  events, sessions, session_drivers, drivers, constructors, circuits, telemetry_files
   results/    race_results (R + sprint), qualifying, session_classification, driver_standings,
               constructor_standings, pit_stops
   timing/     laps (with flags), stints, weather, race_control, track_status (2021-22),

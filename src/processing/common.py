@@ -3,7 +3,8 @@
 Keys used everywhere in data/clean:
   session_id  '<season>_<round:02d>_<code>'  e.g. 2023_05_R, 2021_10_S; testing '<season>_T<n>_D<day>'
               codes: FP1 FP2 FP3 Q SQ S R (race weekend), D1 D2 D3 (pre-season testing days)
-  driver_id   Jolpica/Ergast driver id, e.g. 'max_verstappen' (NA for a few FP1 rookies Jolpica never lists)
+  driver_id   Jolpica/Ergast driver id, e.g. 'max_verstappen' ; FP1 and test drivers that Jolpica
+              never lists get a 'first_last' id (driver_id_in_jolpica = False in session_drivers)
   All timestamps are UTC (tz-aware); all durations are float seconds (suffix _s).
 """
 from __future__ import annotations

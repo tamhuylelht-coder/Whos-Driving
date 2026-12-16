@@ -12,7 +12,6 @@ import pandas as pd
 from .common import (CLEAN, CODE_ORDER, RAW, SESSION_CODES, log, neutralised_intervals, num, overlaps,
                      read_dir, seconds, session_id, to_utc, write)
 
-FREEZE = pd.Timestamp("2026-10-24 23:59", tz="UTC")
 NEUTRAL_CODES = re.compile("[4567]")  # F1 track status: 4 SC, 5 red flag, 6 VSC, 7 VSC ending
 
 

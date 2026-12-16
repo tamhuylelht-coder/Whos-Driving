@@ -228,5 +228,6 @@ data/processed/
 data/clean/
 data/share_drive/
 
-# Local notes
-GUIDE_DUC.md
+# Local notes: only the README is shared
+*.md
+!/README.md

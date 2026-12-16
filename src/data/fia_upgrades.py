@@ -8,9 +8,11 @@ Output:
   data/processed/fia_upgrades.parquet       one row per upgraded component per team per event
       season, event, team, team_raw, item_no, component, component_group, primary_reason,
       reason_type (performance / circuit_specific / reliability), reason_detail (local_load, drag,
-      cooling, flow_conditioning, balance, ...), geometric_difference, description, published_utc, source_pdf
+      cooling, flow_conditioning, balance, ...), geometric_difference, description, published_utc, source_pdf,
+      parse_method (positions / table_cells)
   data/processed/fia_upgrade_events.parquet one row per team per event (incl. 'no updates'):
-      n_updates + counts per component_group, published_utc
+      n_updates (empty when unknown) + counts per component_group, table_as_image (the table was
+      pasted as a picture, so its updates are unknown), published_utc
 """
 from __future__ import annotations
 

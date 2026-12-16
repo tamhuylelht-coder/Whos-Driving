@@ -4,7 +4,8 @@ Usage:  python -m src.data.health [--minutes 15]
 
 Prints OK or a list of problems. 'Errors' are new WARNING/ERROR/Traceback lines in data/logs
 from the last N minutes, minus known-harmless FastF1 noise. A job is 'stalled' when it is
-unfinished but wrote no output file for 45 minutes.
+running and unfinished but its log has not changed for 45 minutes. If the file data/logs/PAUSED
+exists (jobs paused on purpose), nothing is checked.
 """
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ def main(minutes: int) -> None:
     paused = LOGS / "PAUSED"
     if paused.exists():
         print(f"STATUS: PAUSED by the user since {paused.read_text().strip()} "
-              "(scripts\\stop_all.ps1). Do not restart; resume only when the user asks (scripts\\start_all.ps1).")
+              "(marker file data/logs/PAUSED). Delete it to resume, then restart the jobs.")
         return
     problems = []
     procs = progress.running_jobs()

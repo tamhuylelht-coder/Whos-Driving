@@ -1,6 +1,6 @@
 """Summarise what has been downloaded: files, rows and columns per table, sessions per year.
 
-Usage:  python -m src.data.coverage      -> writes data/COVERAGE.md
+Usage:  python -m src.data.coverage      -> writes data/COVERAGE.md (local, not in git)
 """
 from __future__ import annotations
 
@@ -26,13 +26,15 @@ def table_stats(folder) -> dict:
 def main() -> None:
     lines = [f"# Data coverage\n\nGenerated {datetime.now():%Y-%m-%d %H:%M} by `python -m src.data.coverage`.\n"]
     total_cols = 0
-    for source in ("jolpica", "openf1", "fastf1", "external"):
+    for source in ("jolpica", "openf1", "fastf1", "tracinginsights", "fia", "radio_transcripts*", "external"):
         base = RAW / source
-        if not base.exists():
+        radio = sorted(RAW.glob(source)) if source.endswith("*") else []  # one folder per period, no subfolders
+        if not radio and not base.exists():
             continue
+        source = source.rstrip("*")
         lines.append(f"## {source}\n\n| table | files | rows | columns |\n|---|---:|---:|---:|")
         details = []
-        tables = [p for p in sorted(base.iterdir()) if p.is_dir()] + sorted(base.glob("*.parquet"))
+        tables = radio or [p for p in sorted(base.iterdir()) if p.is_dir() and p.name != "pdf"] + sorted(base.glob("*.parquet"))
         for t in tables:
             s = table_stats(t) if t.is_dir() else {"files": 1, "rows": pq.ParquetFile(t).metadata.num_rows,
                                                     "columns": pq.ParquetFile(t).schema_arrow.names}

@@ -1,11 +1,11 @@
 """Download 2021-2022 timing and telemetry with FastF1 through its public mirror
 (livetiming-mirror.fastf1.dev). F1's own archive now needs F1 TV auth, but the mirror still
-serves 2021 and 2022, the two seasons before OpenF1 starts, so telemetry covers 2021 onward.
+serves 2021 and 2022, the two seasons before OpenF1 starts (2020 comes from tracinginsights.py).
 
 Usage:  python -m src.data.fastf1_mirror --years 2021-2022
 
 Output (data/raw/fastf1/<table>/<year>_<round>_<session>.parquet):
-  laps            FastF1 lap table (31 cols: sector times, speed traps, tyre, stint, track status, ...)
+  laps            FastF1 lap table (31 FastF1 + 3 key columns: sector times, speed traps, tyre, stint, track status, ...)
   results         session classification incl. Q1-Q3, grid, status, team colour, headshots
   weather         air/track temp, humidity, pressure, rainfall, wind (1/min)
   race_control    race control messages
@@ -31,7 +31,7 @@ OUT = RAW / "fastf1"
 MIRROR = "https://livetiming-mirror.fastf1.dev"
 log = setup_logging("fastf1_mirror")
 SESSION_CODES = {"Race": "R", "Qualifying": "Q", "Sprint": "S", "Sprint Qualifying": "SQ",
-                 "Sprint Shootout": "SS", "Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3"}
+                 "Sprint Shootout": "SQ", "Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3"}
 PRIORITY = list(SESSION_CODES)
 
 

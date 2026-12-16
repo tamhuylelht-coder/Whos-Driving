@@ -4,7 +4,8 @@ Usage:  python -m src.data.progress            one snapshot
         python -m src.data.progress --watch 30 refresh every 30 s (Ctrl+C to stop)
 
 Progress is counted from the files on disk, so it is exact for finished work. The ETA uses the
-rate of the last 30 minutes. 'alive' checks that the job's python process is running.
+rate of the last 30 minutes. 'alive' checks that the job's python process is running. Totals count
+the sessions finished before the dataset's freeze date (FREEZE in common.py).
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -21,7 +23,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import requests
 
-from .common import RAW, ROOT
+from .common import FREEZE, RAW, ROOT
 
 J, O, F = RAW / "jolpica", RAW / "openf1", RAW / "fastf1"
 OPENF1_ENDPOINTS = 14
@@ -65,7 +67,7 @@ def mirror_session_count() -> int:
 
 def finished_openf1_sessions() -> pd.DataFrame:
     s = pd.read_parquet(O / "sessions.parquet")
-    keep = s["date_end"] < datetime.now(timezone.utc) - timedelta(hours=3)
+    keep = s["date_end"] < min(FREEZE, datetime.now(timezone.utc) - timedelta(hours=3))
     if "is_cancelled" in s.columns:
         keep &= ~s["is_cancelled"].fillna(False).astype(bool)
     return s[keep]
@@ -104,7 +106,13 @@ def jobs() -> list[dict]:
     out.append({"name": "FastF1 2021-22 laps + telemetry", "key": "src.data.fastf1_mirror",
                 "done": len(ff), "total": total, "recent": recent(ff)})
 
-    # Radio: one transcript file per session (OpenF1 2023+ and mirror 2021-22).
+    # TracingInsights 2020: one telemetry file per session that has a lap table.
+    ti = files(RAW / "tracinginsights" / "tel", "2020__*.parquet")
+    out.append({"name": "TracingInsights 2020 laps + telemetry", "key": "src.data.tracinginsights",
+                "done": len(ti), "total": len(files(RAW / "tracinginsights" / "laptimes", "2020__*.parquet")),
+                "recent": recent(ti)})
+
+    # Radio: one transcript file per session (OpenF1 2023+, mirror 2021-22, TracingInsights 2020).
     r1 = files(RAW / "radio_transcripts")
     out.append({"name": "Radio transcripts 2023-26", "key": "src.data.radio_fill",
                 "done": len(r1), "total": len(sessions), "recent": recent(r1)})
@@ -133,25 +141,30 @@ def jobs() -> list[dict]:
     r2 = files(RAW / "radio_transcripts_2021_2022")
     out.append({"name": "Radio transcripts 2021-22", "key": "src.data.radio_fill",
                 "done": len(r2), "total": mirror_session_count(), "recent": recent(r2)})
+    r0 = files(RAW / "radio_transcripts_2020")
+    out.append({"name": "Radio transcripts 2020", "key": "radio_fill --year-2020", "done": len(r0),
+                "total": len(files(RAW / "tracinginsights" / "team_radio", "2020__*.parquet")), "recent": recent(r0)})
     return out
 
 
 LOG_OF = {"src.data.jolpica": "jolpica", "src.data.openf1": "openf1", "src.data.fia_docs": "fia_docs",
-          "practice-backfill transcribe": "radio_fill",
+          "practice-backfill transcribe": "radio_fill", "radio_fill --year-2020": "radio_fill",
+          "src.data.tracinginsights": "tracinginsights",
           "src.data.fastf1_mirror": "fastf1_mirror", "src.data.radio_fill": "radio_fill"}
 
 
 def finished_by_log(key: str) -> bool:
     """A job that ran to the end logs '<name>: done' (it may still be short of 'total' when some
-    sessions do not exist, e.g. rained-off practice)."""
+    sessions do not exist, e.g. rained-off practice). radio_fill has several modes that share one
+    log, each with its own closing line; the last mode to run counts for all of them."""
     log = ROOT / "data" / "logs" / f"{LOG_OF.get(key, '')}.log"
     if not log.exists():
         return False
     with open(log, "rb") as f:
         f.seek(max(0, log.stat().st_size - 4000))
         tail = f.read().decode("utf-8", errors="ignore").strip().splitlines()
-    end = "practice backfill done" if key == "practice-backfill transcribe" else f"{LOG_OF[key]}: done"
-    return bool(tail) and end in tail[-1]  # e.g. 'fia_docs: done: 260 PDFs unavailable ...'
+    end = rf"{LOG_OF[key]}: (practice backfill |missing audio |2020 radio )?done"
+    return bool(tail) and bool(re.search(end, tail[-1]))  # e.g. 'fia_docs: done: 2 PDFs unavailable ...'
 
 
 def bar(frac: float, width: int = 28) -> str:
@@ -183,14 +196,15 @@ def render() -> str:
         total_all += 1
     lines += ["", f"{'Overall (average of jobs)':<44} {bar(total_done / total_all)} {100 * total_done / total_all:5.1f}%"]
     global _size, _size_at
-    if time.time() - _size_at > 600:  # walking ~40k files is the costly part; refresh every 10 min
+    if time.time() - _size_at > 600:  # walking ~65k files is the costly part; refresh every 10 min
         _size, _size_at = sum(f.stat().st_size for f in RAW.rglob("*") if f.is_file()) / 1e9, time.time()
     size = _size
-    lines += [f"Data on disk: {size:.2f} GB in data/raw.  STOPPED = process not running (restart command in data/README.md)."]
+    lines += [f"Data on disk: {size:.2f} GB in data/raw.  STOPPED = process not running (commands: notebook 01, section 3.5)."]
     return "\n".join(lines)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # the bars need UTF-8 when piped on Windows
     ap = argparse.ArgumentParser()
     ap.add_argument("--watch", type=int, default=0, help="refresh every N seconds (60+ keeps CPU use low)")
     args = ap.parse_args()

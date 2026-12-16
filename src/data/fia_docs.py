@@ -144,7 +144,7 @@ _pause_until = 0.0   # end of the current rate-limit pause (monotonic clock)
 
 
 def _throttle(pause: float = 0.0) -> None:
-    """Space request starts MIN_INTERVAL apart across workers; pause > 0 holds everyone back."""
+    """Space request starts _interval seconds apart across workers; pause > 0 holds everyone back."""
     global _next_start, _pause_until
     with _lock:
         now = time.monotonic()
@@ -160,7 +160,7 @@ def _throttle(pause: float = 0.0) -> None:
 
 def fetch_pdf(url: str, path) -> bool:
     """One attempt (plus waiting out rate limits). fia.com often answers a busy request with a
-    404 after ~21 s even though the file exists (8 of 12 logged 404s downloaded fine on retry),
+    404 after ~21 s even though the file exists (258 of 260 such files downloaded fine on a later retry),
     so a 404 is only final after PASSES attempts spread over separate passes. A 429 (too many
     requests) pauses every worker and retries the same file; it never counts as a failure."""
     network_errors = 0

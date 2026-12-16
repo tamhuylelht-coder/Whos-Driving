@@ -1,4 +1,4 @@
-"""Rate-limited JSON client shared by the Jolpica and OpenF1 fetchers."""
+"""Rate-limited JSON client shared by the Jolpica, OpenF1 and community-dataset fetchers."""
 from __future__ import annotations
 
 import logging
