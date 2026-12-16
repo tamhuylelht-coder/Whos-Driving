@@ -29,7 +29,7 @@ Limitations: the brake signal is binary, sampling is about 3.7 Hz, and safety-ca
 
 | Week | Dates | Core work | Owner | Radio: Khanh, Phuong |
 |---|---|---|---|---|
-| 1 | 26 Oct–1 Nov | download data; join sources; keep green-flag laps; split into corners | Tam | align clips to laps |
+| 1 | 26 Oct–1 Nov | download data; join sources; keep green-flag laps; split into corners | Tam, Khanh | align clips to laps |
 | 2 | 2–8 Nov | per-corner style features; Q1 teammate comparisons | Tam, Duc | label clips, voice features |
 | 3 | 9–15 Nov | Q2 classifiers and 1D-CNN, tested on unseen races | Phuong | orders and stress analyses |
 | 4 | 16–22 Nov | Q3 pace model, Monte Carlo (10,000 races), backtest; FastAPI + CLI pilot | Duc, Phuong, Nhan | radio traits in Q3 |
@@ -37,7 +37,7 @@ Limitations: the brake signal is binary, sampling is about 3.7 Hz, and safety-ca
 
 **Final product: Race Week Predictor.** A web app that loads the next Grand Prix and its grid and shows, for every driver, a style profile, radio traits (compliance, composure) and simulated **win %**, **podium %** and expected finish. It replaces gut-feeling fan predictions with a transparent forecast.
 
-**Roles:** Le Huy Tam (leader): data acquisition, cleaning, visualisation · Nguyen Hong Khanh: team radio (Q4), EDA · Nguyen The Minh Duc: EDA, features, analysis, simulation · Do Viet Phuong: modelling, visualisation, radio support · Nguyen Trong Nhan: full-stack, deployment, reporting.
+**Roles:** Le Huy Tam (leader): data acquisition, cleaning, visualisation · Nguyen Hong Khanh: data cleaning, team radio (Q4), EDA · Nguyen The Minh Duc: EDA, features, analysis, simulation · Do Viet Phuong: modelling, visualisation, radio support · Nguyen Trong Nhan: full-stack, deployment, reporting.
 
 ## 4. HOW THE PLAN ANSWERS THE QUESTIONS
 
