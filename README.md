@@ -6,42 +6,50 @@
 
 ## 1. RESEARCH QUESTIONS
 
-Teammates drive identical cars, so any difference between them belongs to the driver, not the machine.
+Comparing teammates reduces differences between cars. Setup, traffic and strategy can still influence the result.
 
 - **Q1. Style.** Do drivers show a measurable, consistent style (braking point, minimum corner speed, throttle application) in identical cars?
 - **Q2. Identification.** Can a model name the driver from one anonymous lap? Engineered features (logistic regression, random forest, XGBoost) vs a 1D-CNN on raw traces.
 - **Q3. Prediction.** Does driving style, added to grid position and team pace, predict race outcomes better than grid and team alone?
 - **Q4. Team radio.** Do pit-wall orders change driving, and does stress in the voice predict errors?
 
-## 2. DATA AVAILABILITY
+## 2 - Run the analysis
 
-| Source | Seasons | What it gives us | Access |
-|---|---|---|---|
-| Jolpica-F1 API | 2020 → today | calendar, grid, results, qualifying, standings, pit stops, lap times | free, no key |
-| TracingInsights | 2020 | car telemetry, lap times, weather, radio audio, corner maps | free, MIT |
-| FastF1 mirror | 2021–2022 | lap table, car telemetry (speed, RPM, gear, throttle, brake, DRS), x/y position, weather | free, MIT licence |
-| OpenF1 API | 2023 → today | laps, sectors, tyre stints, pits, weather, race control, same telemetry channels | free, no key |
-| Team radio (OpenF1, HF) | 2018 → today | clip audio (none for 2022), car number, timestamp; transcripts (HF, gaps filled with Whisper) | free, CC-BY-4.0 |
+- Use Python 3.13 from the project folder with about 5.13 GB for the release plus space for the environment, staging and outputs
+- Request access to the [cleaned dataset](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
+- Use a private read token in the login prompt only - skip login if every input already matches the inventory
 
-Limitations: the brake signal is binary, sampling is about 3.7 Hz, and safety-car and wet laps are removed; aired radio favours drama.
+```powershell
+python -m venv .venv
+.venv/Scripts/Activate.ps1
+python -m pip install -r requirements.txt
+hf auth login
+```
 
-## 3. PLAN
+- On macOS or Linux activate with `source .venv/bin/activate`
+- Select this environment in a notebook editor and restart and run all cells in each notebook in order, or run this command in the active environment
 
-| Week | Dates | Core work | Owner | Radio: Khanh, Phuong |
-|---|---|---|---|---|
-| 1 | 26 Oct–1 Nov | download data; join sources; keep green-flag laps; split into corners | Tam, Khanh | align clips to laps |
-| 2 | 2–8 Nov | per-corner style features; Q1 teammate comparisons | Tam, Duc | label clips, voice features |
-| 3 | 9–15 Nov | Q2 classifiers and 1D-CNN, tested on unseen races | Phuong | orders and stress analyses |
-| 4 | 16–22 Nov | Q3 pace model, Monte Carlo (10,000 races), backtest; FastAPI + CLI pilot | Duc, Phuong, Nhan | radio traits in Q3 |
-| 5 | 23–29 Nov | Next.js frontend with race radio timeline, deployment, final report | Nhan, all | radio data for app |
+```text
+python -X utf8 -m jupyter execute --timeout=900 notebooks/00_data_collection.ipynb notebooks/01_corner_checks.ipynb notebooks/02_eda.ipynb notebooks/03_Q1_teammates.ipynb
+```
 
-**Final product: Race Week Predictor.** A web app that loads the next Grand Prix and its grid and shows, for every driver, a style profile, radio traits (compliance, composure) and simulated **win %**, **podium %** and expected finish. It replaces gut-feeling fan predictions with a transparent forecast.
+- The command runs separate kernels and recreates the files below - add `--inplace` to save cell outputs
+- In a restricted Windows profile, set JUPYTER_CONFIG_DIR and JUPYTER_DATA_DIR to writable folders under .venv before running
+- The timeout is per cell in seconds - increase it for slow initial downloads
+- See [data access and verification](data/README.md) for the input revision and recovery steps
 
-**Roles:** Le Huy Tam (leader): data acquisition, cleaning, visualisation · Nguyen Hong Khanh: data cleaning, team radio (Q4), EDA · Nguyen The Minh Duc: EDA, features, analysis, simulation · Do Viet Phuong: modelling, visualisation, radio support · Nguyen Trong Nhan: full-stack, deployment, reporting.
+## 3 - Follow the evidence
 
-## 4. HOW THE PLAN ANSWERS THE QUESTIONS
+| Notebook | Question | Output under data/processed |
+|---|---|---|
+| [00](notebooks/00_data_collection.ipynb) | Are the local files complete and unchanged? | input_inventory.csv |
+| [01](notebooks/01_corner_checks.ipynb) | Which corner sessions can we use? | corner_audit.csv |
+| [02](notebooks/02_eda.ipynb) | What changes across seasons and sources? | eda_seasons.csv |
+| [03](notebooks/03_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_features.parquet and q1_results.csv |
 
-- **Q1:** comparing teammates at the same corner in the same session cancels out the car. If laps from one driver vary less than laps from different drivers (mixed-effects model, significance tests), style is real and measurable.
-- **Q2:** accuracy on unseen races is compared with chance (1 in 20 overall, 1 in 2 within a team). Feature importance shows which habits give a driver away; the CNN shows whether raw traces hold more than our features.
-- **Q3:** the same backtest is run with and without style features (Brier score for podiums, rank correlation for finishing order). If style lowers the error, it adds information that grid and team pace miss; the simulation turns this into the probabilities shown in the app.
-- **Q4:** telemetry before and after each instruction (push, save tyres, attack/defend) is compared with the teammate's over the same laps, giving its effect and a per-driver compliance score. Voice pitch, loudness and speech rate must first rise in battles before we test whether they predict mistakes. Laps under instruction are dropped from Q1, and compliance and composure from earlier races join the Q3 backtest.
+- Figures go to `report/figures/` - the notebooks contain the interpretation and limitations
+- Q2 should start with section 5.3 of 03 - split by weekend before learning any transformation
+- Q2-Q4, the forecast pilot and the final report build are separate team deliverables
+- The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/corner_telemetry.ipynb` outside the numbered run
+- Original source reconstruction uses `src/`, requirements-maintenance.txt, external services and raw inputs in a separate workspace - it can change the clean tables
+- Do not publish private data, audio, credentials or team notes
