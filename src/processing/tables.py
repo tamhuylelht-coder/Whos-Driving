@@ -386,9 +386,13 @@ def build_laps(sessions, sdrivers, rc) -> tuple[pd.DataFrame, dict]:
              "neutralised_share_by_source": laps.groupby("source").is_neutralised.mean().round(4).to_dict()}
     laps["is_first_lap"] = laps.lap_number.eq(1) & laps.session_code.isin(["R", "S"])
     laps["is_wet_tyre"] = laps.compound.isin(["INTERMEDIATE", "WET"])
-    best = laps[laps.lap_time_s > 0].groupby("session_id").lap_time_s.min()
+    # a lap more than 5% faster than the median of the 5 fastest is a timing error (2022 Jeddah qualifying: 73.7 s,
+    # real best 88.2 s). It must not be the reference for "slow", or every real lap of the session looks slow
+    timed = laps[laps.lap_time_s > 0].sort_values("lap_time_s")
+    floor = laps.session_id.map(timed.groupby("session_id").lap_time_s.apply(lambda s: 0.95 * s.head(5).median()))
+    best = laps[laps.lap_time_s >= floor].groupby("session_id").lap_time_s.min()
     laps["is_slow"] = laps.lap_time_s > 1.07 * laps.session_id.map(best)
-    laps["is_valid_time"] = laps.lap_time_s.between(20, 600)
+    laps["is_valid_time"] = laps.lap_time_s.between(20, 600) & (laps.lap_time_s >= floor)
     tf = {True: True, False: False, "True": True, "False": False, "true": True, "false": False}
     for c in ("is_pit_out_lap", "is_pit_in_lap", "is_neutralised", "is_first_lap", "is_wet_tyre", "is_slow", "is_deleted"):
         laps[c] = laps[c].map(tf).fillna(False).astype(bool)
