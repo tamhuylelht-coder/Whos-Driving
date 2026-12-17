@@ -8,22 +8,31 @@ Usage:  python -m src.corners                        all sessions, skips files t
 Input:  data/clean/ (track/corners, reference/events, timing/laps, telemetry)
 Output: data/processed/corner_telemetry/<session_id>.parquet   one row per telemetry sample in a corner:
             session_id, driver_id, driver_number, lap_number, corner, from_corner_m, lap_time_s,
-            speed_kph, throttle_pct, brake, gear, by_distance
+            speed_kph, throttle_pct, brake, gear, by_distance, gap_s, is_good
         data/processed/corner_sessions.csv                     one row per session: built or skipped, and why
         report/figures/corners_check.png                       with --plot
+Why and how well each step works: notebooks/corner_telemetry.ipynb
 
 How a lap is cut:
   1. A corner is where the car passes closest to the corner's x/y position on the map. Distance alone is not
      good enough: it is computed from speed, so it drifts by about 1%, and some maps are shifted by 100 m or more.
   2. A piece runs from 250 m before to 150 m after the corner. Where two corners are closer than that, the cut is
      halfway between them, so no sample belongs to two corners.
-     A lap without any x/y is cut at the usual distance of the race and marked by_distance = True. Its corners are
-     less exact, so leave it out when a few metres matter.
   3. from_corner_m is negative before the corner and positive after it.
 
-If a race has no map, or a broken one, the map of the same circuit from the nearest season is tried. If a map is drawn
-in a moved or turned coordinate system, it is first laid over the track ("fitted"). A map is used only if the cars
-really drive through its corners.
+Maps, in the order they are tried:
+  own       the map of this race
+  <race>    the map of the same circuit in another season, if the race has none or a broken one
+  fitted    a map drawn in a moved or turned coordinate system, laid over the track first
+  made      no map exists (2026 rounds 14 and 16): corners are the turns of the driven line. They are named M1, M2, ...
+            because they are not the official numbers
+
+Quality flags (rows are flagged, not deleted):
+  by_distance  no position near this corner, so it was placed from the corners around it (or from the usual
+               distance of the race). Less exact
+  gap_s        longest time without a new reading in this piece. Normal is about 0.3 s
+  is_good      not by_distance and gap_s at most 1 s. Use these for braking points
+Laps where the feed was frozen for more than 30% of the time are dropped (almost all are 2026 round 11, race).
 """
 from __future__ import annotations
 
@@ -32,6 +41,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
 import pandas as pd
+from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
 
 from src.data.common import ROOT, setup_logging, write_parquet
 
@@ -43,10 +54,10 @@ STEP_M = 2                      # the lap is searched every 2 m
 WIDE_M, NARROW_M = 400, 80      # how far from the expected place a corner is searched, first and second pass
 MAX_MISS_M = 15                 # a car passing further than this from the corner did not match it
 FIT_MISS_M = 5                  # a fitted map must match better, because the fit itself makes it look good
+MAX_GAP_S, MAX_FROZEN = 1.0, 0.3  # a reading older than this is stale; share of a lap that may be stale
+TURN_RADIUS_M, TURN_ANGLE = 250, 12  # made maps: a corner is tighter than this and turns at least this much
 COLUMNS = ["session_id", "driver_id", "driver_number", "lap_number", "corner", "from_corner_m", "lap_time_s",
-           "speed_kph", "throttle_pct", "brake", "gear", "by_distance"]
-# races whose telemetry is broken at the source
-BROKEN = {"2026_11_R": "recorded telemetry is broken (speed freezes, position jumps)"}
+           "speed_kph", "throttle_pct", "brake", "gear", "by_distance", "gap_s", "is_good"]
 
 
 def corner_map(season: int, rnd: int) -> pd.DataFrame | None:
@@ -92,8 +103,77 @@ def fit_map(c: pd.DataFrame, lap: pd.DataFrame) -> pd.DataFrame:
     return c.assign(x=p[:, 0], y=p[:, 1])
 
 
-def locate(laps: list[pd.DataFrame], c: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Distance at which each lap passes each corner, and how far from the corner it passed (m). NaN if no match."""
+def race_parts(sid: str) -> tuple[list[pd.DataFrame], dict]:
+    """Telemetry of every clean lap with gap_s added, without frozen laps. Also the counts for the report."""
+    info = {"clean_laps": 0, "laps_frozen": 0}
+    laps = pd.read_parquet(CLEAN / "timing" / "laps.parquet", filters=[("session_id", "==", sid)])
+    laps = laps.loc[laps.is_clean, ["driver_id", "driver_number", "lap_number"]].astype({"driver_number": int, "lap_number": int})
+    info["clean_laps"] = len(laps)
+    path = CLEAN / "telemetry" / sid[:4] / f"{sid}.parquet"
+    if laps.empty or not path.exists():
+        return [], info
+    tel = pd.read_parquet(path, columns=["driver_number", "lap_number", "lap_time_s", "distance_m", "speed_kph", "rpm",
+                                         "throttle_pct", "brake", "gear", "x", "y"])
+    tel = tel.astype({"driver_number": int, "lap_number": int}).merge(laps, on=["driver_number", "lap_number"])
+    tel = tel[tel.distance_m.notna()].sort_values(["driver_number", "lap_number", "lap_time_s"], kind="stable")
+    parts = []
+    for _, g in tel.groupby(["driver_number", "lap_number"]):
+        if len(g) <= 100:
+            continue
+        gap = np.maximum(wait(g, ["speed_kph", "rpm", "throttle_pct", "brake"]), wait(g, ["x", "y"]))
+        if (gap > MAX_GAP_S).mean() > MAX_FROZEN:
+            info["laps_frozen"] += 1
+        else:
+            parts.append(g.assign(gap_s=gap.astype("float32")))
+    return parts, info
+
+
+def wait(g: pd.DataFrame, cols: list[str]) -> np.ndarray:
+    """For each sample, the time between the last new reading and the next one. 0 if there are no readings at all."""
+    v = g[cols].astype(float).to_numpy()
+    if np.isnan(v).all():
+        return np.zeros(len(g))
+    v = np.nan_to_num(v, nan=-1)
+    new = np.r_[True, (np.diff(v, axis=0) != 0).any(axis=1)]
+    time = g.lap_time_s.to_numpy(float)
+    change = np.r_[time[new], time[-1]]
+    return np.diff(change)[np.cumsum(new) - 1]
+
+
+def make_map(laps: list[pd.DataFrame]) -> pd.DataFrame:
+    """Corners from the driven line: every stretch that keeps turning one way is one corner, at its centre."""
+    step = 4
+    length = np.median([g.distance_m.iloc[-1] for g in laps])
+    ref = min(laps, key=lambda g: abs(g.distance_m.iloc[-1] - length))
+    d = np.arange(0, ref.distance_m.iloc[-1], step)
+    base = np.c_[np.interp(d, ref.distance_m, ref.x), np.interp(d, ref.distance_m, ref.y)] / 10
+    points = np.vstack([g[["x", "y"]].dropna().to_numpy() for g in laps]) / 10
+    away, i = cKDTree(base).query(points)
+    line = pd.DataFrame(points[away < 25]).groupby(i[away < 25]).median().reindex(range(len(base)))
+    line = gaussian_filter1d(line.interpolate(limit_direction="both").to_numpy(), 3, axis=0, mode="wrap")
+    dx, dy = np.gradient(line, axis=0).T
+    turn = np.gradient(np.unwrap(np.arctan2(dy, dx))) / np.hypot(dx, dy)  # 1 / radius
+    found = []
+    for side in (1, -1):
+        on = np.r_[0, (side * turn > 1 / TURN_RADIUS_M).astype(int), 0]
+        runs: list[list[int]] = []
+        for a, b in zip(np.flatnonzero(np.diff(on) == 1), np.flatnonzero(np.diff(on) == -1)):
+            if runs and (a - runs[-1][1]) * step < 20:
+                runs[-1][1] = b
+            else:
+                runs.append([a, b])
+        for a, b in runs:
+            w = np.clip(side * turn[a:b], 0, None)
+            if np.degrees(w.sum() * step) >= TURN_ANGLE:
+                found.append(int(round((w * np.arange(a, b)).sum() / w.sum())))
+    found = np.array(sorted(found))
+    return pd.DataFrame({"corner": [f"M{n + 1}" for n in range(len(found))], "x": line[found, 0] * 10,
+                         "y": line[found, 1] * 10, "distance_m": d[found].astype(float)})
+
+
+def locate(laps: list[pd.DataFrame], c: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Distance at which each lap passes each corner, how far from the corner it passed (m), and whether it was
+    placed without a position."""
     length = np.median([g.distance_m.iloc[-1] for g in laps])
     grid = []
     for g in laps:
@@ -122,10 +202,16 @@ def locate(laps: list[pd.DataFrame], c: pd.DataFrame) -> tuple[np.ndarray, np.nd
     usual = np.nanmedian(np.where(miss <= MAX_MISS_M, at * scale, np.nan), axis=0)
     at, miss = search(np.where(np.isnan(usual), c.distance_m, usual), NARROW_M)
     at = np.where(miss <= MAX_MISS_M, at, np.nan)
-    if sum(g is not None for g in grid) >= 5:
-        blind = np.array([g is None for g in grid])
-        at[blind] = (np.nanmedian(at * scale, axis=0) / scale)[blind]
-    return at, miss
+    blind = np.isnan(at)
+    if (~blind).sum(axis=0).min() >= 5:
+        # a corner without a match sits at the usual distance, moved as much as the matched corners around it
+        usual = np.nanmedian(at * scale, axis=0)
+        for i in np.flatnonzero(blind.any(axis=1)):
+            known = ~blind[i]
+            moved = at[i, known] * scale[i] - usual[known]
+            shift = np.interp(usual, usual[known], moved) if known.any() else 0
+            at[i, ~known] = ((usual + shift) / scale[i])[~known]
+    return at, miss, blind
 
 
 def cut(g: pd.DataFrame, at: np.ndarray, names: np.ndarray) -> pd.DataFrame:
@@ -143,50 +229,47 @@ def cut(g: pd.DataFrame, at: np.ndarray, names: np.ndarray) -> pd.DataFrame:
 def build(sid: str) -> dict:
     season, rnd = int(sid[:4]), int(sid[5:7])
     info = {"session_id": sid, "status": "skipped", "reason": "", "map": "", "corners": 0, "clean_laps": 0,
-            "laps_kept": 0, "laps_by_distance": 0, "median_miss_m": np.nan, "rows": 0}
-    if sid in BROKEN:
-        return info | {"reason": BROKEN[sid]}
-    path = CLEAN / "telemetry" / str(season) / f"{sid}.parquet"
-    if not path.exists():
-        return info | {"reason": "no telemetry"}
-    laps = pd.read_parquet(CLEAN / "timing" / "laps.parquet", filters=[("session_id", "==", sid)])
-    laps = laps.loc[laps.is_clean, ["driver_id", "driver_number", "lap_number"]].astype({"driver_number": int, "lap_number": int})
-    tel = pd.read_parquet(path, columns=["driver_number", "lap_number", "lap_time_s", "distance_m", "speed_kph",
-                                         "throttle_pct", "brake", "gear", "x", "y"])
-    tel = tel.astype({"driver_number": int, "lap_number": int}).merge(laps, on=["driver_number", "lap_number"])
-    tel = tel[tel.distance_m.notna()].sort_values(["driver_number", "lap_number", "lap_time_s"], kind="stable")
-    parts = [g for _, g in tel.groupby(["driver_number", "lap_number"]) if len(g) > 100]
-    info["clean_laps"] = len(laps)
+            "laps_frozen": 0, "laps_kept": 0, "pieces": 0, "pieces_good": 0, "median_miss_m": np.nan, "rows": 0}
+    parts, counts = race_parts(sid)
+    info |= counts
     if not parts:
-        return info | {"reason": "no clean lap with telemetry (wet session)" if laps.empty else "no telemetry for the clean laps"}
+        return info | {"reason": "no clean dry lap" if not counts["clean_laps"] else "no usable telemetry for the clean laps"}
     maps = candidate_maps(season, rnd)
-    if not maps:
-        return info | {"reason": "no usable corner map for this circuit"}
-    longest = max(parts, key=lambda g: g.x.notna().sum())
-    tries = maps + [(f"{n} fitted", fit_map(m, longest)) for n, m in maps]
+    if maps:
+        with_xy = max(parts, key=lambda g: g.x.notna().sum())
+        tries = maps + [(f"{n} fitted", fit_map(m, with_xy)) for n, m in maps]
+    else:
+        race, _ = race_parts(f"{sid[:8]}R")  # race and qualifying share one made map
+        race = [g for g in race if g.x.notna().mean() > 0.9]
+        tries = [("made", make_map(race))] if race else []
     for name, c in tries:
-        at, miss = locate(parts, c)
+        at, miss, blind = locate(parts, c)
         if np.nanmax(np.nanmedian(miss, axis=0)) <= (FIT_MISS_M if "fitted" in name else MAX_MISS_M):
             break
     else:
-        return info | {"reason": "cars do not drive through the corners of the map", "map": name}
+        return info | {"reason": "cars do not drive through the corners of any map"}
     ok = ~np.isnan(at).any(axis=1) & (np.diff(at, axis=1) > 0).all(axis=1)
     if not ok.any():
         return info | {"reason": "no lap matches all corners", "map": name}
     names = c.corner.to_numpy()
-    out = pd.concat([cut(g, a, names).assign(by_distance=bool(np.isnan(m).all())) for g, a, m, k in zip(parts, at, miss, ok) if k], ignore_index=True)
+    out = []
+    for g, a, b, k in zip(parts, at, blind, ok):
+        if k:
+            p = cut(g, a, names)
+            out.append(p.assign(by_distance=p.corner.map(dict(zip(names, b))).astype(bool),
+                                gap_s=p.groupby("corner").gap_s.transform("max")))
+    out = pd.concat(out, ignore_index=True)
+    out["is_good"] = ~out.by_distance & (out.gap_s <= MAX_GAP_S)
     out["session_id"] = sid
     assert not out.duplicated(["driver_number", "lap_number", "lap_time_s"]).any(), "a sample is in two corners"
     write_parquet(out[COLUMNS], OUT / f"{sid}.parquet")
-    return info | {"status": "built", "map": name, "corners": len(c), "laps_kept": int(ok.sum()), "laps_by_distance": int((ok & np.isnan(miss).all(axis=1)).sum()),
-                   "median_miss_m": round(float(np.nanmedian(miss)), 1), "rows": len(out)}
+    piece = out.groupby(["driver_number", "lap_number", "corner"]).is_good.first()
+    return info | {"status": "built", "map": name, "corners": len(c), "laps_kept": int(ok.sum()), "pieces": len(piece),
+                   "pieces_good": int(piece.sum()), "median_miss_m": round(float(np.nanmedian(miss)), 1), "rows": len(out)}
 
 
 def plot(sessions: list[str]) -> None:
     """Fastest clean lap of each session: speed, with each piece shaded and the corner marked."""
-    import matplotlib
-
-    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     fig, axs = plt.subplots(len(sessions), 1, figsize=(15, 3.1 * len(sessions)), squeeze=False)
@@ -211,6 +294,7 @@ def plot(sessions: list[str]) -> None:
     path = ROOT / "report" / "figures" / "corners_check.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=110)
+    plt.close(fig)
 
 
 def main() -> None:
@@ -237,7 +321,7 @@ def main() -> None:
             log.info("%d/%d %s", len(rows), len(todo), {k: v for k, v in rows[-1].items() if v != ""})
     if rows:
         new = pd.DataFrame(rows)
-        new = pd.concat([old[~old.session_id.isin(new.session_id)], new] if len(old) else [new]).sort_values("session_id")
+        new = pd.concat([old[~old.session_id.isin(new.session_id)].reindex(columns=new.columns), new] if len(old) else [new]).sort_values("session_id")
         new.to_csv(REPORT, index=False)
         log.info("built %d, skipped %d", new.status.eq("built").sum(), new.status.eq("skipped").sum())
 
