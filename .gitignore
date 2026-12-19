@@ -234,7 +234,6 @@ data/share_drive/
 !/data/README.md
 
 # Existing private workspace folders
-.claude/
 scripts/
 documents/
 
