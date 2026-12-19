@@ -30,8 +30,11 @@ hf auth login
 - Select this environment in a notebook editor and restart and run all cells in each notebook in order, or run this command in the active environment
 
 ```text
-python -X utf8 -m jupyter execute --timeout=900 notebooks/00_data_collection.ipynb notebooks/01_corner_checks.ipynb notebooks/02_eda.ipynb notebooks/03_Q1_teammates.ipynb
+python -X utf8 -m jupyter execute --timeout=900 notebooks/00_data_collection.ipynb notebooks/01_corner_checks.ipynb notebooks/02_eda.ipynb notebooks/03_Q1_teammates.ipynb notebooks/04_Q2_identification.ipynb
 ```
+
+- Keep this order - Q2 reads `style_laps.parquet` from Q1
+- Q4 uses the order labels in `labels/radio_labels.csv` and needs the race audio, which is not in the release. With it, run `python -m src.q4_voice` once (about 10 minutes), then `notebooks/05_Q4_radio.ipynb`
 
 - The command runs separate kernels and recreates the files below - add `--inplace` to save cell outputs
 - In a restricted Windows profile, set JUPYTER_CONFIG_DIR and JUPYTER_DATA_DIR to writable folders under .venv before running
@@ -45,11 +48,12 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/00_data_collection.ipy
 | [00](notebooks/00_data_collection.ipynb) | Are the local files complete and unchanged? | input_inventory.csv |
 | [01](notebooks/01_corner_checks.ipynb) | Which corner sessions can we use? | corner_audit.csv |
 | [02](notebooks/02_eda.ipynb) | What changes across seasons and sources? | eda_seasons.csv |
-| [03](notebooks/03_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_features.parquet and q1_results.csv |
+| [03](notebooks/03_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_laps.parquet, q1_averaged_style.parquet and q1_*.csv |
+| [04](notebooks/04_Q2_identification.ipynb) | Can we name the driver from one lap? | q2_split.csv and q2_results*.csv |
+| [05](notebooks/05_Q4_radio.ipynb) | Do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
 
 - Figures go to `report/figures/` - the notebooks contain the interpretation and limitations
-- Q2 should start with section 5.3 of 03 - split by weekend before learning any transformation
-- Q2-Q4, the forecast pilot and the final report build are separate team deliverables
+- Q3, the forecast pilot and the final report build are separate team deliverables
 - The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/corner_telemetry.ipynb` outside the numbered run
 - Original source reconstruction uses `src/`, requirements-maintenance.txt, external services and raw inputs in a separate workspace - it can change the clean tables
 - Do not publish private data, audio, credentials or team notes

@@ -239,7 +239,8 @@ scripts/
 documents/
 
 # Private datasets and local transfer archives
-/labels/
+/labels/*
+!/labels/radio_labels.csv
 /data/*.rar
 /data/*.zip
 /data/*.7z
