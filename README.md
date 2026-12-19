@@ -34,7 +34,14 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/00_data_collection.ipy
 ```
 
 - Keep this order - Q2 reads `style_laps.parquet` from Q1
-- Q4 uses the order labels in `labels/radio_labels.csv` and needs the race audio, which is not in the release. With it, run `python -m src.q4_voice` once (about 10 minutes), then `notebooks/05_Q4_radio.ipynb`
+- Q4 uses the order labels in `labels/radio_labels.csv` and needs the race audio, which is not in the pinned release. The audio is in a private team repository on Hugging Face, so ask the team for access
+- With access, run these from the root after notebook 00 - the voice step takes about 10 minutes and downloads its speaker model on first use
+
+```text
+hf download maxVinstappen/Whos-Driving-F1-Dataset-Comm-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
+python -m src.q4_voice
+python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
+```
 
 - The command runs separate kernels and recreates the files below - add `--inplace` to save cell outputs
 - In a restricted Windows profile, set JUPYTER_CONFIG_DIR and JUPYTER_DATA_DIR to writable folders under .venv before running
