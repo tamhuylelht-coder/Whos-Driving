@@ -1,4 +1,4 @@
-# Python 3.13 - direct dependencies for notebooks 00-03
+# Python 3.13 - direct dependencies for notebooks 00-03 and 05
 ipykernel==7.4.0
 ipython==9.19.1
 nbclient==0.11.0
@@ -12,3 +12,10 @@ scipy==1.18.1
 statsmodels==0.15.0
 huggingface_hub==2.7.0
 tabulate==0.10.0
+# Q4 voice measurement, src/q4_voice.py (only needed to rebuild from the race audio)
+praat-parselmouth==0.4.7
+scikit-learn==1.10.0
+sherpa-onnx==2.0.4
+faster-whisper==1.2.1
+av==15.1.0
+requests==2.34.2

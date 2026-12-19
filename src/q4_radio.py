@@ -1,12 +1,12 @@
 """Q4: do pit-wall orders change driving, and does a stressed voice come before mistakes?
 
 Usage:  python -m src.q4_voice      first (measures the voices, about 10 minutes)
-        python -m src.q4_radio      then this (about 5 minutes; the lap summary is cached)
+        python -m src.q4_radio      then this (under a minute; the first run also summarises the telemetry)
 
 Input:  data/clean/ (radio, laps, telemetry, results), labels/radio_labels.csv (orders, see labels/RULES.txt)
 Output (data/processed/, not in git):
   radio_orders.parquet       one row per order: type, lap, and the change it was followed by
-  radio_order_laps.parquet   laps under an order (Q1 removes them): session_id, driver_id, lap_number, label
+  radio_order_laps.parquet   laps under an order (for Q1 to remove): session_id, driver_id, lap_number, label
   radio_traits.parquet       one row per race and driver: compliance, composure, n_clips, n_orders, n_voice_clips
   q4_results.json            every number used in the report
   report/figures/q4_*.png    figures (in git)
@@ -21,6 +21,13 @@ Definitions, fixed before looking at any result:
                    safety car, yellow flag, rain tyre or first lap
   stress           how far pitch, loudness and speaking rate are above the driver's own normal of that
                    season (z-scores). Only measures that rise in battles are used
+
+Added after the first results (so read them as checks, not as planned tests):
+  repeat           the same order to the same driver within 3 laps of one already counted: counted once
+  recovery check   a call often comes after a slow spell that would end anyway, so each order is also compared
+                   with laps without an order, allowing for the change over the 3+3 laps just before.
+                   This adjusted value is the headline for push. It removes only part of such a recovery
+  traffic          a car less than 1.5 s ahead at the line
 """
 from __future__ import annotations
 
@@ -41,8 +48,10 @@ PROCESSED = ROOT / "data" / "processed"
 LABELS = ROOT / "labels" / "radio_labels.csv"
 FIGURES = ROOT / "report" / "figures"
 SEED = 42
+BLUE, ORANGE = "#1f77b4", "#ff7f0e"
 WINDOW, MIN_LAPS = 3, 2
-BATTLE_S, MISTAKE_S = 1.0, 1.5
+BATTLE_S, MISTAKE_S, TRAFFIC_S = 1.0, 1.5, 1.5
+MIN_RECOVERY_ORDERS = 10  # orders needed before the recovery check reports a type
 MIN_VOICE_CLIPS = 10    # clips a driver needs in a season before "normal" means anything
 MIN_RACE_CLIPS = 3      # voice clips in one race needed for composure
 # label -> does following it make the lap slower (+1) or faster (-1)?
@@ -170,8 +179,21 @@ def load_orders(clips: pd.DataFrame) -> pd.DataFrame:
     o = lab[lab.label.ne("not_an_order")].merge(
         clips[["audio_file", "session_id", "season", "driver_id", "driver_number", "lap_number", "recorded_utc"]], on="audio_file")
     o["lap_number"] = o.lap_number.astype("int64")
-    # the same call is sometimes published twice: keep the first per driver, type and lap
-    return o.sort_values("recorded_utc").drop_duplicates(["session_id", "driver_id", "label", "lap_number"]).reset_index(drop=True)
+    o = o.sort_values("recorded_utc").reset_index(drop=True)
+    return o.assign(repeat=mark_repeats(o))
+
+
+def mark_repeats(orders: pd.DataFrame) -> pd.Series:
+    """True for a call repeating one already counted (same driver, race and type, at most 3 laps later).
+    Also catches a clip that F1 published twice."""
+    repeat, counted = pd.Series(False, index=orders.index), {}
+    for o in orders.sort_values("lap_number", kind="stable").itertuples():
+        k = (o.session_id, o.driver_id, o.label)
+        if k in counted and o.lap_number - counted[k] <= WINDOW:
+            repeat[o.Index] = True
+        else:
+            counted[k] = o.lap_number
+    return repeat
 
 
 class Laps:
@@ -182,17 +204,29 @@ class Laps:
         self.by = {k: g[cols].set_index("lap_number") for k, g in laps.groupby(["session_id", "driver_id"])}
         pairs = laps.dropna(subset=["constructor_id"]).groupby(["session_id", "constructor_id"]).driver_id.unique()
         self.mate = {(s, d): m for (s, _), ds in pairs.items() if len(ds) == 2 for d, m in (ds, ds[::-1])}
+        # plain arrays: change() is called tens of thousands of times
+        self.arrays = {k: (g.index.to_numpy(), g.is_clean.to_numpy(bool), g.is_neutralised.to_numpy(bool),
+                           g.stint.to_numpy("float64", na_value=np.nan), g[list(OUTCOMES)].to_numpy("float64", na_value=np.nan))
+                       for k, g in self.by.items()}
+        self.seen = {}
 
     def change(self, sid: str, driver: str, lap: int, shift: int = 0) -> pd.Series | None:
-        g = self.by.get((sid, driver))
+        key = (sid, driver, lap + shift)
+        if key not in self.seen:
+            self.seen[key] = self._change(*key)
+        return self.seen[key]
+
+    def _change(self, sid: str, driver: str, lap: int) -> pd.Series | None:
+        g = self.arrays.get((sid, driver))
         if g is None:
             return None
-        lap = lap + shift
-        span = g[(g.index >= lap - WINDOW) & (g.index <= lap + WINDOW)]
-        a, b = span[span.is_clean & (span.index > lap)], span[span.is_clean & (span.index < lap)]
-        if len(a) < MIN_LAPS or len(b) < MIN_LAPS or span.is_neutralised.any() or span.stint.nunique(dropna=False) != 1:
+        number, clean, neutralised, stint, values = g
+        span = (number >= lap - WINDOW) & (number <= lap + WINDOW)
+        a, b = span & clean & (number > lap), span & clean & (number < lap)
+        if a.sum() < MIN_LAPS or b.sum() < MIN_LAPS or neutralised[span].any() or len(np.unique(stint[span])) != 1:
             return None
-        return a[list(OUTCOMES)].mean() - b[list(OUTCOMES)].mean()
+        mean = lambda m: np.where(np.isnan(values[m]).all(0), np.nan, np.nansum(values[m], 0) / (~np.isnan(values[m])).sum(0).clip(1))
+        return pd.Series(mean(a) - mean(b), index=list(OUTCOMES))
 
     def effect(self, sid: str, driver: str, lap: int, shift: int = 0) -> pd.Series | None:
         mate = self.mate.get((sid, driver))
@@ -211,13 +245,15 @@ def cluster_ci(values: np.ndarray, cluster: np.ndarray, rng, n: int = 4000) -> t
 
 def test_orders(orders: pd.DataFrame, laps: pd.DataFrame, rng, log) -> tuple[pd.DataFrame, dict]:
     look = Laps(laps)
+    every = orders                      # repeats still keep their laps out of the random laps
+    orders = orders[~orders["repeat"]].reset_index(drop=True)
     eff = [look.effect(o.session_id, o.driver_id, o.lap_number) for o in orders.itertuples()]
     e = pd.DataFrame([x if x is not None else pd.Series(np.nan, index=list(OUTCOMES)) for x in eff]).add_prefix("effect_")
     orders = pd.concat([orders, e], axis=1)
 
     # random laps of the same driver and race, with no labelled order within 3 laps
-    near = {(o.session_id, o.driver_id): set() for o in orders.itertuples()}
-    for o in orders.itertuples():
+    near = {(o.session_id, o.driver_id): set() for o in every.itertuples()}
+    for o in every.itertuples():
         near[o.session_id, o.driver_id] |= set(range(o.lap_number - WINDOW, o.lap_number + WINDOW + 1))
     pool = {}
     for (sid, d), busy in near.items():
@@ -225,11 +261,14 @@ def test_orders(orders: pd.DataFrame, laps: pd.DataFrame, rng, log) -> tuple[pd.
         if laps_of is not None:
             got = [look.effect(sid, d, int(n)) for n in laps_of.index if n not in busy]
             pool[sid, d] = np.array([g.to_numpy(float) for g in got if g is not None])
+    orders["usable"] = False          # in the main table: has an effect and enough random laps
     res = {}
     for label in [*ORDERS, "keep_pushing"]:
         u = orders[orders.label.eq(label)]
-        ok = u[u.effect_lap_time_s.notna() & [len(pool.get((s, d), [])) >= 3 for s, d in zip(u.session_id, u.driver_id)]]
-        row = {"labelled": len(u), "usable": len(ok), "races": ok.session_id.nunique(), "drivers": ok.driver_id.nunique()}
+        enough = np.array([len(pool.get((s, d), [])) >= 3 for s, d in zip(u.session_id, u.driver_id)], dtype=bool)
+        ok = u[u.effect_lap_time_s.notna() & enough]
+        orders.loc[ok.index, "usable"] = True
+        row = {"labelled": len(u), "repeats_dropped": int((every.label.eq(label) & every["repeat"]).sum()), "usable": len(ok), "races": ok.session_id.nunique(), "drivers": ok.driver_id.nunique()}
         pre = [look.effect(o.session_id, o.driver_id, o.lap_number, -WINDOW - 1) for o in ok.itertuples()]
         pre = np.array([x.lap_time_s for x in pre if x is not None])
         row["lap_time_change_before_the_order"] = {"mean": float(pre.mean()), "n": len(pre)} if len(pre) else None
@@ -247,6 +286,78 @@ def test_orders(orders: pd.DataFrame, laps: pd.DataFrame, rng, log) -> tuple[pd.
         res[label] = row
         log.info("%s: %s", label, {k: (round(x["effect"], 3), [round(c, 3) for c in x["ci"]], round(x["p"], 4)) for k, x in row.items() if k in OUTCOMES})
     return orders, res
+
+
+def recovery_check(orders: pd.DataFrame, look: Laps) -> dict:
+    """Effect of each order type against laps without an order, at the same change just before (3+3 laps
+    ending where the order window starts). Regression with race-clustered intervals."""
+    import statsmodels.formula.api as smf
+
+    near, labelled = {}, {}
+    for o in orders.itertuples():
+        near.setdefault((o.session_id, o.driver_id), set()).add(o.lap_number)
+        if not o.repeat:
+            labelled.setdefault((o.session_id, o.driver_id, o.lap_number), o.label)
+    outcomes = ["lap_time_s", "full_throttle_pct"]
+    rows = []
+    for (sid, d), at in near.items():
+        laps_of = look.by.get((sid, d))
+        if laps_of is None:
+            continue
+        for n in map(int, laps_of.index):
+            label = labelled.get((sid, d, n), "none")
+            if label not in (*ORDERS, "keep_pushing", "none") or label == "none" and any(abs(a - n) <= WINDOW for a in at):
+                continue
+            after, before = look.effect(sid, d, n), look.effect(sid, d, n, -WINDOW - 1)
+            if after is None or before is None:
+                continue
+            rows.append({"race": sid, "label": label, **{k: after[k] for k in outcomes},
+                         **{f"before_{k}": before[k] for k in outcomes}})
+    x = pd.DataFrame(rows)
+    n = x.label.value_counts()
+    x = x[x.label.isin(["none", *n[n >= MIN_RECOVERY_ORDERS].index])]
+    res = {}
+    for out in outcomes:
+        z = x.dropna(subset=[out, f"before_{out}"])
+        z = z.assign(g=z.race.astype("category").cat.codes)
+        m = smf.ols(f"{out} ~ C(label, Treatment('none')) + before_{out}", z).fit(cov_type="cluster", cov_kwds={"groups": z.g})
+        ci = m.conf_int()
+        res[out] = {"slope_on_before": float(m.params[f"before_{out}"]), "random_laps_n": int(z.label.eq("none").sum())}
+        for label in z.label.unique():
+            term = f"C(label, Treatment('none'))[T.{label}]"
+            if label != "none":
+                res[out][label] = {"effect": float(m.params[term]), "ci": [float(ci.loc[term, 0]), float(ci.loc[term, 1])],
+                                   "p": float(m.pvalues[term]), "n": int(z.label.eq(label).sum())}
+    return res
+
+
+def traffic_check(orders: pd.DataFrame, laps: pd.DataFrame, look: Laps, rng) -> dict:
+    """The lap-time effect again for orders where traffic cannot explain it. 'orders' carries effect_* columns."""
+    near = laps.assign(traffic=(laps.gap_ahead_s < TRAFFIC_S).astype(float))
+    near = {k: g.set_index("lap_number").traffic for k, g in near.groupby(["session_id", "driver_id"])}
+    every = {}
+    for o in orders.itertuples():
+        every.setdefault((o.session_id, o.driver_id), []).append(o.lap_number)
+
+    def clear(sid, driver, lap):
+        t = near.get((sid, driver))
+        return t is not None and all(t.reindex(r).mean() == 0 for r in (range(lap - WINDOW, lap), range(lap + 1, lap + WINDOW + 1)))
+
+    o = orders[orders.usable].copy()
+    mate = [look.mate.get((r.session_id, r.driver_id)) for r in o.itertuples()]
+    o["both_clear"] = [clear(r.session_id, r.driver_id, r.lap_number) and clear(r.session_id, m, r.lap_number)
+                       for r, m in zip(o.itertuples(), mate)]
+    o["mate_had_no_order"] = [not any(abs(a - r.lap_number) <= WINDOW for a in every.get((r.session_id, m), []))
+                              for r, m in zip(o.itertuples(), mate)]
+    res = {}
+    for label in [*ORDERS, "keep_pushing"]:
+        for case in ("both_clear", "mate_had_no_order"):
+            v = o[o.label.eq(label) & o[case]]
+            if len(v) < 5:
+                continue
+            lo, hi = cluster_ci(v.effect_lap_time_s.to_numpy(float), v.session_id.to_numpy(), rng)
+            res.setdefault(label, {})[case] = {"effect": float(v.effect_lap_time_s.mean()), "ci": [float(lo), float(hi)], "n": len(v)}
+    return res
 
 
 # --- step 4: the voice -----------------------------------------------------------------------------------
@@ -368,24 +479,28 @@ def figures(res: dict) -> None:
             x = res["orders"][k].get(out)
             if not x:
                 continue
-            colour = "#8a8a8a" if k == "keep_pushing" else "#3a6ea5" if ORDERS[k] < 0 else "#c0392b"
-            ax.plot(x["ci"], [i, i], color=colour, lw=2)
-            ax.plot(x["effect"], i, "o", color=colour, ms=7)
-            ax.plot(x["random_laps"], i, "|", color="black", ms=12)
+            ax.plot(x["ci"], [i - 0.13] * 2, color=BLUE, lw=2)
+            ax.plot(x["effect"], i - 0.13, "o", color=BLUE, ms=6, label="compared with the teammate" if i == 0 else None)
+            ax.plot(x["random_laps"], i - 0.13, "|", color="black", ms=10, label="random laps without an order" if i == 0 else None)
+            y = res["recovery"].get(out, {}).get(k)
+            if y:
+                ax.plot(y["ci"], [i + 0.13] * 2, color=ORANGE, lw=2, ls="--")
+                ax.plot(y["effect"], i + 0.13, "D", color=ORANGE, ms=5, label="allowing for the change before the call" if i == 0 else None)
         ax.axvline(0, color="grey", lw=0.8, ls="--")
         ax.set_xlabel(f"change in {OUTCOMES[out]}")
+    axs[0].set_ylim(-0.5, len(labels) - 0.5)
     axs[0].set_yticks(range(len(labels)), [f"{NAMES[k]} (n={res['orders'][k]['usable']})" for k in labels])
     axs[0].invert_yaxis()
-    fig.suptitle("After an order, compared with the teammate on the same laps\n(dot: mean, line: 95% interval, black tick: random laps without an order)",
-                 fontsize=10)
-    fig.tight_layout()
+    fig.suptitle("What changes in the 3 laps after an order? (points: mean, lines: 95% interval)", fontsize=10)
+    fig.legend(*axs[0].get_legend_handles_labels(), loc="lower center", ncol=3, frameon=False)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(FIGURES / "q4_orders.png", dpi=150)
     plt.close(fig)
 
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.2))
     for i, (k, x) in enumerate(res["voice"]["battle"].items()):
-        a.plot(x["ci"], [i, i], color="#3a6ea5", lw=2)
-        a.plot(x["difference_sd"], i, "o", color="#3a6ea5", ms=7)
+        a.plot(x["ci"], [i, i], color=BLUE, lw=2)
+        a.plot(x["difference_sd"], i, "o", color=BLUE, ms=7)
     a.axvline(0, color="grey", lw=0.8, ls="--")
     a.set_yticks(range(len(MEASURES)), list(MEASURES.values()))
     a.invert_yaxis()
@@ -394,7 +509,7 @@ def figures(res: dict) -> None:
     t = res["voice"]["mistakes"]["rate_by_third"]
     rate = np.array([100 * x["rate"] for x in t.values()])
     err = np.array([196 * np.sqrt(x["rate"] * (1 - x["rate"]) / x["n"]) for x in t.values()])
-    b.bar([f"{k}\n(n={x['n']})" for k, x in t.items()], rate, yerr=err, color=["#9bbbd9", "#c9c9c9", "#c0392b"], width=0.6, capsize=4)
+    b.bar([f"{k}\n(n={x['n']})" for k, x in t.items()], rate, yerr=err, color=[BLUE, "#b0b0b0", ORANGE], width=0.6, capsize=4)
     b.set_ylabel("mistake in the next 3 laps (%)")
     b.set_title("Do mistakes follow a stressed voice?")
     fig.tight_layout()
@@ -402,31 +517,48 @@ def figures(res: dict) -> None:
     plt.close(fig)
 
 
-def main() -> None:
-    log = setup_logging("q4_radio")
+def analyse(log) -> tuple[dict, dict[str, pd.DataFrame]]:
+    """Every number and table of Q4, without writing anything."""
     rng = np.random.default_rng(SEED)
     clips, counts = race_clips()
     log.info("clips left after each filter\n%s", counts.to_string())
     laps = race_laps(sorted(clips.session_id.unique()))
-    orders, order_res = test_orders(load_orders(clips), laps, rng, log)
+    every = load_orders(clips)
+    look = Laps(laps)
+    orders, order_res = test_orders(every, laps, rng, log)
+    recovery = recovery_check(every, look)
+    log.info("recovery check: %s", recovery)
+    traffic = traffic_check(orders, laps, look, np.random.default_rng(SEED))
+    log.info("traffic check: %s", traffic)
     voice, voice_res = test_voice(voice_per_clip(clips, laps), rng, log)
     labels = pd.read_csv(LABELS)
     res = {"clips": {"steps": counts.reset_index(names="step").to_dict("records"), "used_per_driver": clips.driver_id.value_counts().to_dict()},
            "labels": {"read": len(labels), "counts": labels.label.value_counts().to_dict(),
                       "checked_by_hand": int(labels.checked_by_hand.notna().sum())},
            "mistake_rate_per_lap": float(laps.mistake.astype(float).mean()),
-           "orders": order_res, "voice": voice_res}
-    write_parquet(orders, PROCESSED / "radio_orders.parquet")
-    under = orders[orders.label.isin([*ORDERS, "defend"])]
+           "orders": order_res, "recovery": recovery, "traffic": traffic, "voice": voice_res}
+    # every call counts here, repeats included: these laps were all driven under an order
+    under = every[every.label.isin([*ORDERS, "defend"])]
     under = pd.concat([under[["session_id", "driver_id", "label"]].assign(lap_number=under.lap_number + k) for k in range(WINDOW + 1)])
-    write_parquet(under.drop_duplicates(["session_id", "driver_id", "lap_number"])[["session_id", "driver_id", "lap_number", "label"]]
-                  .sort_values(["session_id", "driver_id", "lap_number"]), PROCESSED / "radio_order_laps.parquet")
+    under = (under.drop_duplicates(["session_id", "driver_id", "lap_number"])[["session_id", "driver_id", "lap_number", "label"]]
+             .sort_values(["session_id", "driver_id", "lap_number"]))
     tr = traits(clips, orders, voice, voice_res["valid_measures"] or list(MEASURES))
     assert not tr.duplicated(["session_id", "driver_id"]).any()
-    write_parquet(tr, PROCESSED / "radio_traits.parquet")
     res["traits"] = {"rows": len(tr), "with_compliance": int(tr.compliance.notna().sum()), "with_composure": int(tr.composure.notna().sum())}
+    return res, {"radio_orders": orders, "radio_order_laps": under, "radio_traits": tr}
+
+
+def save(res: dict, tables: dict[str, pd.DataFrame]) -> None:
+    for name, table in tables.items():
+        write_parquet(table, PROCESSED / f"{name}.parquet")
     (PROCESSED / "q4_results.json").write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
     figures(res)
+
+
+def main() -> None:
+    log = setup_logging("q4_radio")
+    res, tables = analyse(log)
+    save(res, tables)
     log.info("done: %s", res["traits"])
 
 
