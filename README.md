@@ -45,11 +45,31 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/00_data_collection.ipy
 | [00](notebooks/00_data_collection.ipynb) | Are the local files complete and unchanged? | input_inventory.csv |
 | [01](notebooks/01_corner_checks.ipynb) | Which corner sessions can we use? | corner_audit.csv |
 | [02](notebooks/02_eda.ipynb) | What changes across seasons and sources? | eda_seasons.csv |
-| [03](notebooks/03_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_features.parquet and q1_results.csv |
+| [03](notebooks/03_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_laps.parquet, style_features.parquet and q1_results.csv |
+| [04](notebooks/04_Q2_identification.ipynb) | Can an anonymous lap identify its driver at a known layout? | q2_results.csv, q2_cnn_comparison.csv, q2_cnn_by_track.csv and q2_cnn/coverage.csv |
 
 - Figures go to `report/figures/` - the notebooks contain the interpretation and limitations
-- Q2 should start with section 5.3 of 03 - split by weekend before learning any transformation
-- Q2-Q4, the forecast pilot and the final report build are separate team deliverables
+- Q3, Q4, the forecast pilot and the final report build are separate team deliverables
 - The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/corner_telemetry.ipynb` outside the numbered run
 - Original source reconstruction uses `src/`, requirements-maintenance.txt, external services and raw inputs in a separate workspace - it can change the clean tables
 - Do not publish private data, audio, credentials or team notes
+
+### Run Q2 and the 1D CNN
+
+After restoring the [pinned Hugging Face snapshot](data/README.md) and running
+notebook 03, install the Q2 dependencies and run notebook 04:
+
+```bash
+python -m pip install -r requirements-q2.txt
+python -m jupyter execute --timeout=3600 notebooks/04_Q2_identification.ipynb
+```
+
+Notebook 04 sends its train/test lap keys and per-layout candidate lists to
+`src.q2_cnn`, which reads `data/clean/telemetry/<season>/<session_id>.parquet`.
+The Torch worker runs in a separate process from XGBoost. It learns from
+eligible 2021–2024 races and scores held-out 2025 races. The comparison table
+uses only test laps scored by all three models, while the original baseline
+tables retain their full sample. See `data/processed/q2_cnn/coverage.csv` for
+per-race trace availability and `data/processed/q2_cnn/training_loss.csv`
+for the training and shuffled-label loss curves. Generated data and predictions
+belong in the local ignored data directories.
