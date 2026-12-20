@@ -223,7 +223,8 @@ __marimo__/
 data/raw/
 data/logs/
 data/cache/
-data/processed/
+data/processed/*
+!data/processed/q2_split.csv
 *.parquet.tmp
 data/clean/
 data/share_drive/
@@ -234,7 +235,6 @@ data/share_drive/
 !/data/README.md
 
 # Existing private workspace folders
-.claude/
 scripts/
 documents/
 
