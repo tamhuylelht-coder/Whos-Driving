@@ -1,0 +1,9 @@
+/data/
+/outputs/
+/src/radio_review.csv
+*.parquet
+*.pt
+*.npy
+*.npz
+*.mp3
+.DS_Store
