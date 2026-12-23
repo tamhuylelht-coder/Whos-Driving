@@ -233,6 +233,7 @@ data/share_drive/
 *.md
 !/README.md
 !/data/README.md
+!/report/report.md
 
 # Existing private workspace folders
 scripts/
