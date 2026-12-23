@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who's Driving? | Do Viet Phuong</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#17263a;background:#f3f5f6;font:16px/1.55 system-ui,-apple-system,sans-serif}
+header{background:#122133;color:white;border-top:6px solid #ea503e}main,header>div,footer{max-width:1110px;margin:auto;padding:32px 5%}
+header>div{padding-block:42px}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(38px,6vw,65px);letter-spacing:-.055em;line-height:1.1}h2{font-size:clamp(23px,3vw,31px);letter-spacing:-.034em;line-height:1.22}
+h3{margin-top:24px;font-size:20px}header p{color:#c8dae5;font-size:18px}
+small{font-weight:720;letter-spacing:.105em;font-size:12px;color:#086c70;display:block;margin-bottom:9px}
+header small{color:#7cded6}nav{display:flex;gap:24px;flex-wrap:wrap}a{color:inherit;text-underline-offset:4px}
+section{background:white;border:1px solid #dbe3e7;padding:clamp(14px,3vw,32px);border-radius:12px;margin:0 0 20px}
+img{max-width:100%;display:block;margin:12px auto}
+.note,footer{color:#506478;font-size:14px}footer{padding-top:0}
+.scroller{overflow:auto;margin:16px 0}table{border-spacing:0;border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:9px 11px;text-align:right;border-bottom:1px solid #e6ecef}th{color:#355067;background:#eef3f5;font-weight:650}td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#f2faf9}
+select{font:inherit;max-width:100%;padding:8px;border-radius:6px;color:#17263a;border:1px solid #b2c2cb;background:white}
+.controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap}.controls label{display:grid;font-size:14px;gap:4px}
+#board td:nth-child(2),#board th:nth-child(2){text-align:left}
+#board button{border:0;padding:0;background:none;color:#006965;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#profile{background:#edf8f6;padding:14px;border-left:3px solid #086c70;font-size:15px}
+@media print{section{break-inside:avoid}nav{display:none}html body{background:white}main{padding:0}table{font-size:11px}td,th{padding:6px}}
+</style></head>
+<body><header><div><small>DATA2010 &nbsp; / &nbsp; MAXVINSTAPPEN &nbsp; / &nbsp; DO VIET PHUONG</small>
+<h1>Who's Driving?</h1><p>Recognizing F1 drivers from a single lap and testing what their habits tell us about race results.</p>
+<nav><a href="#lap">Driver identification</a><a href="#podium">Race prediction</a><a href="#replay">Race explorer</a><a href="#voice">Radio analysis</a></nav></div></header>
+<main>
+<section id="lap"><small>01 &nbsp; / &nbsp; Q2 · 2023–2025</small>
+<h2>{{best}} led the field at {{hit}} accuracy</h2>
+<p>Given one anonymous lap, the leading model picked the right familiar driver {{hit}} of the time. When told which two teammates to choose between, it scored {{team}}. Random guesses would average {{chance}} and 50%, respectively.</p>
+<img src="{{accuracy}}" alt="Identification accuracy and teammate accuracy by model with 95% race bootstrap intervals">
+<p class="note">Each of {{races}} held-out races has equal weight. Bars cover {{known}} laps from familiar drivers and {{pairs}} laps with both teammates known. The field test excludes {{unknown}} laps by unseen drivers. Red lines show chance. Whiskers show 95% intervals from resampling races.</p>
+<h3>Which signals give drivers away?</h3>
+<p>Training logistic regression on nine pedal measures alone gave {{pedals}} field accuracy. Speed, gears and engine revs can also identify a car. A separate shuffle test shows which measurements XGBoost relied on most.</p>
+<img src="{{importance}}" alt="Six leading XGBoost signals by loss of accuracy after shuffling">
+<p class="note">The shuffle test keeps values within the same race. Correlated measurements can substitute for each other. These differences do not establish a cause.</p>
+</section>
+<section id="podium"><small>02 &nbsp; / &nbsp; Q3 · 48 GRANDS PRIX</small>
+<h2>Style gave a small, uncertain podium gain</h2>
+<p>We replayed each 2024 and 2025 race with its starting grid, using only earlier races for training. Each model simulated 10,000 finishes per race. A lower Brier score means more accurate podium probabilities. Higher rank correlation means better finishing order.</p>
+<div class="scroller">{{metrics}}</div>
+<p>Adding style changed the average Brier score by <b>{{change}}</b>. The paired 95% interval runs from {{lo}} to {{hi}} and includes zero. Finish order got slightly worse on average. Grid and team pace remain a reasonable default.</p>
+<img src="{{forecast}}" alt="Per-race changes in podium Brier score from adding style">
+<p class="note">Each bar represents one Grand Prix. Teal below zero favors the style model. Red above zero favors the grid and team model.</p></section>
+<section id="replay"><small>03 &nbsp; / &nbsp; HISTORICAL REPLAY</small>
+<h2>Explore a starting grid</h2>
+<p>Choose a race and a model. Select a driver to see the information available before that race. The final column shows the recorded result for comparison.</p>
+<div class="controls"><label>Grand Prix<select id="race"></select></label><label>Forecast<select id="variant"></select></label></div>
+<div class="scroller"><table id="board"><thead><tr><th>Driver</th><th>Team</th><th>Grid</th><th>Win</th><th>Podium</th><th>Expected</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+<div id="profile" aria-live="polite"></div>
+<h3>Radio timeline</h3><p class="note" id="radio"></p>
+</section>
+<section id="voice"><small>04 &nbsp; / &nbsp; Q4 · RADIO SUPPORT</small>
+<h2>Only {{total}} instructions allowed a matched comparison</h2>
+<p>Of 6,129 clips, 4,422 fell inside the assigned lap. A transcript review retained 105 possible instructions. For {{total}}, both teammates had usable laps immediately before and after the message. We subtracted the teammate’s change from the recipient’s change.</p>
+<div class="scroller">{{orders}}</div>
+<p class="note">Net values are medians. Negative seconds mean a relative gain. Coast and full throttle are shares of samples. Response is the fraction gaining time after push or attack, or coasting more after save. Defending lacks a clear direction. Broadcast timing, traffic, tyres and pit strategy limit interpretation.</p>
+<h3>Does close racing sound more stressful?</h3>
+<p>Each driver needed at least five usable clips both within one second of the car ahead and farther back. Across 23 drivers, only estimated pitch increased on average. All three signals had to rise with one-sided p below 0.0167 to proceed.</p>
+<div class="scroller">{{check}}</div>
+<p class="note">A clip can include an engineer, driver or both. Published audio is selective. The check failed, so we left composure out of the forecasts and did not test stress against mistakes.</p></section>
+</main>
+<footer>Team and course use · maxVINstappen clean data frozen 24 October 2026 · OpenF1, Jolpica-F1, FastF1, TracingInsights, FIA, Hugging Face MikCil/f1-team-radio and Kaggle jtrotman/formula-1-race-events. F1 data © Formula One Management. CC BY-NC-SA 4.0 per the team data dictionary.</footer>
+<script>
+const rows={{data}},clips={{timeline}};
+const race=document.querySelector('#race'),variant=document.querySelector('#variant'),body=document.querySelector('#board tbody');
+const pretty=s=>s.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+const pct=x=>(x*100).toFixed(1)+'%';
+for(const [sid,name] of [...new Map(rows.map(d=>[d.session_id,d.event_name]))].reverse())race.add(new Option(sid.slice(0,4)+' · R'+sid.slice(5,7)+' · '+name,sid));
+for(const name of new Set(rows.map(d=>d.model)))variant.add(new Option(name,name));
+function show(d){
+ const style=d.style_available?'Five-entry averages in standard deviations from the field mean give brake lead '+d.brake_lead_m.toFixed(2)+', minimum corner speed '+d.corner_min_kph.toFixed(2)+' and exit throttle '+d.exit_throttle.toFixed(2)+'.':'Style history incomplete. Missing measures use the field mean.';
+ const radio=d.prior_orders?'Smoothed response '+pct(d.response_prior)+' from '+d.prior_orders+' earlier matched orders.':'No previous scored orders.';
+ document.querySelector('#profile').textContent=pretty(d.driver_id)+' · '+style+' '+radio;
+}
+function update(){
+ body.replaceChildren();
+ const field=rows.filter(d=>d.session_id===race.value&&d.model===variant.value).sort((a,b)=>a.expected_finish-b.expected_finish);
+ for(const d of field){
+ const tr=body.insertRow(),b=document.createElement('button');b.textContent=pretty(d.driver_id);b.onclick=()=>show(d);tr.insertCell().append(b);
+ for(const value of [pretty(d.constructor_id),d.grid||'Pit',pct(d.win),pct(d.podium),d.expected_finish.toFixed(1),d.position])tr.insertCell().textContent=value;
+ }
+ show(field[0]);
+ document.querySelector('#radio').textContent=clips.filter(d=>d.session_id===race.value).map(d=>'Lap '+d.lap_number+' · '+pretty(d.driver_id)+' · '+d.order).join('   /   ')||'No reviewed instructions aligned to a lap in this race.';
+}
+race.onchange=variant.onchange=update;update();
+</script></body></html>
