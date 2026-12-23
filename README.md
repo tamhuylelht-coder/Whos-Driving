@@ -30,7 +30,7 @@ hf auth login
 - Select this environment in a notebook editor and restart and run all cells in each notebook in order, or run this command in the active environment
 
 ```text
-python -X utf8 -m jupyter execute --timeout=3600 notebooks/00_data_collection.ipynb notebooks/01_corner_checks.ipynb notebooks/02_eda.ipynb notebooks/03_Q1_teammates.ipynb notebooks/04_Q2_identification.ipynb
+python -X utf8 -m jupyter execute --timeout=3600 notebooks/00_data_collection.ipynb notebooks/01_corner_checks.ipynb notebooks/02_eda.ipynb notebooks/03b_Q1_teammates.ipynb notebooks/04_Q2_identification.ipynb
 ```
 
 - Keep this order - Q2 reads `style_laps.parquet` from Q1
@@ -40,7 +40,7 @@ python -X utf8 -m jupyter execute --timeout=3600 notebooks/00_data_collection.ip
 ```text
 hf download maxVinstappen/Whos-Driving-F1-Dataset-Comm-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
 python -m src.q4_voice
-python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
+python -X utf8 -m jupyter execute --timeout=900 notebooks/06_Q4_radio.ipynb
 ```
 
 - The command runs separate kernels and recreates the files below - add `--inplace` to save cell outputs
@@ -67,13 +67,13 @@ Check `data/processed/q2_cnn/coverage.csv` for trace availability,
 | [00](notebooks/00_data_collection.ipynb) | Are the local files complete and unchanged? | input_inventory.csv |
 | [01](notebooks/01_corner_checks.ipynb) | Which corner sessions can we use? | corner_audit.csv |
 | [02](notebooks/02_eda.ipynb) | What changes across seasons and sources? | eda_seasons.csv |
-| [03](notebooks/03_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_laps.parquet, q1_averaged_style.parquet and q1_*.csv |
+| [03b](notebooks/03b_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_laps.parquet, q1_averaged_style.parquet and q1_*.csv |
 | [04](notebooks/04_Q2_identification.ipynb) | Can we name the driver from one lap? | q2_split.csv, q2_results*.csv and q2_cnn_comparison.csv |
-| [05](notebooks/05_Q4_radio.ipynb) | Do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
+| [06](notebooks/06_Q4_radio.ipynb) | Do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
 
 - Figures go to `report/figures/` - the notebooks contain the interpretation and limitations
 - Q3, the forecast pilot and the final report build are separate team deliverables
-- The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/corner_telemetry.ipynb` outside the numbered run
+- The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/03a_corner_telemetry.ipynb` outside the numbered run
 - Original source reconstruction uses `src/`, requirements-maintenance.txt, external services and raw inputs in a separate workspace - it can change the clean tables
 - Do not publish private data, audio, credentials or team notes
 
