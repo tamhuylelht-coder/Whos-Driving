@@ -6,7 +6,7 @@
 
 | Team member | Student ID |
 | --- | --- |
-| Le Huy Tam (leader) | to add |
+| Le Huy Tam (leader) | V202502500 |
 | Nguyen Hong Khanh | to add |
 | Nguyen The Minh Duc | to add |
 | Do Viet Phuong | to add |
@@ -27,9 +27,11 @@ The working pilot is the set of notebooks in our repository. They run from the v
 
 ## 1. Introduction
 
-### 1.1 The problem
+### 1.1 Motivation and problem definition
 
-A Formula 1 result mixes two things: how good the car is and how well it is driven. Fans argue about this every weekend, usually without numbers. Teammates give us a way in, because they drive nearly the same car in the same race. A difference that repeats between them says something about the driver.
+In many sports, athletes have a recognisable style. A footballer has their own way of dribbling, a tennis player may hits the ball in distinctive ways. Does the same holds for Formula 1 drivers? Fast speed and lap-to-lap consistency of drivers make it harder for fan to spot the drivers' style. Fans can say some driver brakes later than others, or a driver carries speed through corners or is more gentle on the tyres. We aim to use race telemetry data to identify whether or not F1 drivers have a recognisable style as fans claim.
+
+This is hard to test, because the race result and raw telemetry traces mixes two things: the quality of the car and the actual skill or style of the driver. So change in a driver telemetry traces between years can be attributed to the car also. If we just analyze raw telemetry traces, we might be picking up features of the car and not the drivers. Our approach is to compare the telemetry traces between teammates, as they have nearly the same car so this is the closest comparison we can get that is car-independent ([Banerjee et al., 2025](#ref-banerjee2025)). However, it is important to note that their cars still have minor difference in setups, therefore, comparing teammates does not remove 100% dependency on the car.
 
 We use that idea to measure driving style, test whether it identifies a driver, and check whether it helps predict who wins.
 
@@ -42,7 +44,7 @@ We use that idea to measure driving style, test whether it identifies a driver, 
 
 ### 1.3 Scope
 
-- **Races:** the main analysis covers dry race laps from 2021 to 2025. 2020 has different telemetry, and 2026 has new car rules, so we use them only where stated.
+- **Races:** the main analysis covers dry race laps from 2021 to 2025. 2020 has different telemetry, and 2026 has new rules and regulations for car design ([Formula 1, n.d.](#ref-f1-guide)), so we use them only where stated.
 - **Testing:** the models in Q2 and Q3 learn from 2021 to 2024 and are tested on 2025, a season they never saw.
 - **Out of scope:** live predictions, wet races and championship forecasts.
 
@@ -50,8 +52,8 @@ We use that idea to measure driving style, test whether it identifies a driver, 
 
 | Proposed | Delivered | Why |
 | --- | --- | --- |
-| Finishing-order model with a simulation of 10,000 races | A race-winner model in the main study. The simulation is in a separate experiment (section 4.3) | A winner model is easier to explain and check with 24 test races |
-| Mixed-effects model for style | Teammate gaps per race with 95% intervals | Gives the same comparison in a form that is easier to read |
+| (Q3) Finishing-order model with a simulation of 10,000 races | A race-winner model in the main study. The simulation is in a separate experiment, note the main notebook | A winner model is easier to explain and check with 24 test races |
+| (Q1) Mixed-effects model for style | Teammate gaps per race with 95% intervals | Gives the same comparison in a form that is easier to read |
 | Web app with a Next.js frontend | Notebooks that run end to end, plus an optional command-line and FastAPI replay | We put correct, reproducible results first |
 
 ## 2. Data
@@ -93,12 +95,35 @@ The other main steps were:
 
 - **Joining sources.** Sessions, driver numbers and clocks were matched across sources, and every timestamp was converted to UTC.
 - **Checking lap times.** A lap should equal the sum of its three sectors. This holds within 0.05 s for 99.96% of the 372,037 laps with full timing.
-- **Cutting laps into corners.** Each lap is split at the mapped corners, up to 250 m before and 150 m after. This gives 251 usable race and qualifying sessions. Ten more had no clean dry laps.
+- **Cutting laps into corners.** Each clean lap is split into one piece per corner (section 2.5).
 - **Removing frozen data.** Six races had laps where the position feed repeated itself, so we left those races out of Q1.
 - **Missing values.** We leave a missing braking or throttle point empty instead of guessing it.
 - **Radio.** Clips are matched to the lap when they were recorded, not when they were published. The two differ for 33% of clips.
 
-### 2.5 Limitations of the data
+### 2.5 Cutting laps into corners
+
+**Why we need it.** A lap time hides style: two drivers can set the same time, one by braking late and the other by carrying more speed. On straights the car decides the speed, so drivers differ mostly when they brake, turn and accelerate. A corner is also a fair place to compare teammates, because both drive the same car through the same corner in the same session. Every Q1 habit, and the style features in Q2 and Q3, is measured on these corner pieces.
+
+**How a lap is cut.**
+
+1. **Load** the telemetry of the clean laps of one session. Laps with a frozen feed are dropped.
+2. **Choose a corner map.** This is the race’s own map, or a repaired one where the official map is missing, shifted or broken.
+3. **Find each corner on each lap.** It is the point where the car passes closest to the corner’s x/y position. The search first looks within 400 m of the expected place, then within 80 m of where the other laps pass, so a lap cannot match a nearby part of the track. A pass further than 15 m from the corner does not count.
+4. **Cut.** A piece starts 250 m before and ends 150 m after the corner. Where two corners are closer than that, the cut is halfway between them, so no reading is counted twice.
+5. **Flag.** Each piece records how long the feed went without a new reading and whether the piece is good enough to use.
+
+Distance is measured from the car’s speed, not read directly, so we locate corners by position instead of by distance from the line.
+
+**Result.** We cut 251 race and qualifying sessions from 2021 to 2026. Ten more had no clean dry lap, because they were wet, so nothing could be cut. Q1 therefore says nothing about wet driving. We checked the cuts on every session. Readings are never counted in two corners, and we plotted ten corners in each of three races to confirm that the slowest point falls beside the corner mark.
+
+**Known weak spots.**
+
+- **Frozen feed.** In some races the feed keeps repeating its last reading. A check for empty cells misses this, so we measure the longest time without a new reading in each piece. Both public copies of the data fail at the same point, so the fault is most likely at the source.
+- **Repaired maps.** We moved or replaced broken maps for some circuits. For two 2026 circuits with no published map, we found corners from the driven line.
+- **Shared braking zones.** Where two corners share one braking zone (for example Imola 14 and 15), braking starts in the first piece and the slowest point falls in the second. This is the price of cutting halfway.
+- **Flat-out corners.** Some official corners have no dip in speed. They stay in the data but have no braking point.
+
+### 2.6 Limitations of the data
 
 - **Readings are far apart.** At 250 km/h, two readings are about 17 m apart, so a single braking point is approximate.
 - **Pedal points are often missing.** Brake start and throttle return are missing in about 6 of 10 corner rows. Speed and gear are missing in about 3%.
@@ -142,9 +167,13 @@ We found 606 clips with a problem: text too long for its audio, or the same shor
 
 #### Approach
 
-For every clean lap and corner we measure four habits: where the driver starts braking, the slowest speed, where full throttle returns, and the gear at the slowest point. We subtract the field average at that corner, which makes different corners comparable.
-
-We then take the gap between two teammates in the same race, on the same tyre type. A pair counts as **consistent** on a habit when the 95% interval of the gap excludes zero and the same driver is ahead in more than half of the races. The data covers 121 races, 36 drivers and about 1.6 million corner rows.
+- **Four habits per clean lap and corner:** where the driver starts braking, the slowest speed, where full throttle returns, and the gear at the slowest point.
+- **Common scale:** we subtract the field average at that corner, so different corners can be compared.
+- **Teammate gap:** for each pair we take the difference between the two drivers in the same race, on the same tyre type.
+- **Consistent pair:** a pair counts as consistent on a habit when both conditions hold:
+  - the 95% interval of the gap excludes zero;
+  - the same driver is ahead in more than half of the races.
+- **Data:** 121 races, 36 drivers and about 1.6 million corner rows.
 
 #### Results
 
@@ -428,6 +457,12 @@ To be written by Phuong.
 To be written by Nhan.
 
 ## 11. References
+
+**Literature**
+
+- <a id="ref-banerjee2025"></a>Banerjee, S., Kang, W. S., Krishnan, N., & Seifi, V. (2025). *Outdrive to Survive: Extracting driver skill from constructor advantage*. Carnegie Mellon University, Statistics capstone, Spring 2025. [stat.cmu.edu](https://www.stat.cmu.edu/capstoneresearch/460files_s25/team9.pdf)
+
+- <a id="ref-f1-guide"></a>Formula 1. (n.d.). *Everything you need to know about F1 – Drivers, teams, cars, circuits and more*. Formula1.com. Retrieved 24 December 2026, from [formula1.com](https://www.formula1.com/en/latest/article/drivers-teams-cars-circuits-and-more-everything-you-need-to-know-about.7iQfL3Rivf1comzdqV5jwc)
 
 **Data**
 
