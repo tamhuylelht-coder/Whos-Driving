@@ -1,4 +1,9 @@
-"""Train a 1D-CNN on raw telemetry for the Q2 notebook's held-out lap cohort."""
+"""Name the driver of each held-out Q2 lap with a 1D-CNN on raw telemetry.
+
+- Default: train a new network, then predict - add --save-weights DIR to keep the trained network
+- With --weights DIR: load the trained network from DIR and only predict
+- Predicting gave the same drivers with 1, 4 and 16 threads and an older CPU mode - training did not
+"""
 
 from __future__ import annotations
 
@@ -81,24 +86,10 @@ def load_traces(clean: Path, cohort: pd.DataFrame):
     return frame, np.stack(traces), pd.DataFrame(coverage)
 
 
-def fit_and_predict(values, train_indices, test_indices, labels, epochs, seed, threads):
-    # This module runs in a separate process from notebook XGBoost.
-    import torch
+def build_model(n_drivers):
     from torch import nn
 
-    torch.manual_seed(seed)
-    torch.set_num_threads(threads)
-    train_values = torch.from_numpy(values[train_indices])
-    test_values = torch.from_numpy(values[test_indices])
-    mean = train_values.mean(dim=(0, 2), keepdim=True)
-    scale = train_values.std(dim=(0, 2), keepdim=True, unbiased=False).clamp_min(1e-6)
-    train_values.sub_(mean).div_(scale)
-    test_values.sub_(mean).div_(scale)
-    targets = torch.from_numpy(labels)
-    counts = torch.bincount(targets)
-    if (counts == 0).any() or len(counts) < 2:
-        raise ValueError("CNN training requires at least two represented driver classes.")
-    model = nn.Sequential(
+    return nn.Sequential(
         nn.Conv1d(len(CHANNELS), 24, 9, stride=2, padding=4, bias=False),
         nn.BatchNorm1d(24), nn.ReLU(),
         nn.Conv1d(24, 40, 7, stride=2, padding=3, bias=False),
@@ -106,8 +97,28 @@ def fit_and_predict(values, train_indices, test_indices, labels, epochs, seed, t
         nn.Conv1d(40, 64, 5, stride=2, padding=2, bias=False),
         nn.BatchNorm1d(64), nn.ReLU(),
         nn.AdaptiveAvgPool1d(8), nn.Flatten(),
-        nn.Dropout(0.2), nn.Linear(64 * 8, len(counts)),
+        nn.Dropout(0.2), nn.Linear(64 * 8, n_drivers),
     )
+
+
+def fit_model(values, train_indices, labels, epochs, seed, threads):
+    """Train one network. Return it with the channel mean and scale and the loss per epoch."""
+    # This module runs in a separate process from notebook XGBoost.
+    import torch
+    from torch import nn
+
+    torch.manual_seed(seed)
+    torch.set_num_threads(threads)      # another number of threads trains a different network
+    torch.use_deterministic_algorithms(True)
+    train_values = torch.from_numpy(values[train_indices])
+    mean = train_values.mean(dim=(0, 2), keepdim=True)
+    scale = train_values.std(dim=(0, 2), keepdim=True, unbiased=False).clamp_min(1e-6)
+    train_values.sub_(mean).div_(scale)
+    targets = torch.from_numpy(labels)
+    counts = torch.bincount(targets)
+    if (counts == 0).any() or len(counts) < 2:
+        raise ValueError("CNN training requires at least two represented driver classes.")
+    model = build_model(len(counts))
     optimiser = torch.optim.AdamW(model.parameters(), lr=0.002)
     loss_function = nn.CrossEntropyLoss(weight=counts.float().rsqrt())
     losses = []
@@ -122,10 +133,40 @@ def fit_and_predict(values, train_indices, test_indices, labels, epochs, seed, t
             epoch_loss += loss.item() * len(batch)
         losses.append(epoch_loss / len(targets))
         print(f"Epoch {epoch + 1:02}/{epochs}: training loss {losses[-1]:.4f}", flush=True)
+    return model, mean, scale, losses
+
+
+def predict(model, mean, scale, values, threads):
+    """Return one score per lap and driver."""
+    import torch
+
+    torch.set_num_threads(threads)
     model.eval()
     with torch.inference_mode():
-        logits = torch.cat([model(batch) for batch in test_values.split(256)]).numpy()
-    return logits, losses
+        return torch.cat([model((batch - mean) / scale)
+                          for batch in torch.from_numpy(values).split(256)]).numpy()
+
+
+def save_model(path, model, mean, scale, names):
+    """Write the network as plain arrays, with its scaling and its driver order."""
+    weights = {f"model.{name}": value.numpy() for name, value in model.state_dict().items()}
+    np.savez(path, mean=mean.numpy(), scale=scale.numpy(), drivers=np.asarray(names, dtype=str),
+             **weights)
+
+
+def load_model(path, names):
+    """Read a network from save_model. Stop if it was trained on other drivers."""
+    import torch
+
+    with np.load(path, allow_pickle=False) as saved:
+        arrays = {name: saved[name] for name in saved.files}
+    if arrays.pop("drivers").tolist() != [str(name) for name in names]:
+        raise ValueError(f"{path} was trained on other drivers than this training data has.")
+    mean, scale = torch.from_numpy(arrays.pop("mean")), torch.from_numpy(arrays.pop("scale"))
+    model = build_model(len(names))
+    model.load_state_dict({name.removeprefix("model."): torch.from_numpy(value)
+                           for name, value in arrays.items()})
+    return model, mean, scale
 
 
 def rank_drivers(test, logits, class_names, candidates):
@@ -146,7 +187,8 @@ def rank_drivers(test, logits, class_names, candidates):
     return pd.concat(parts, ignore_index=True)
 
 
-def experiment(clean, cohort, candidates, output, epochs, seed, threads, shuffled):
+def experiment(clean, cohort, candidates, output, epochs, seed, threads, shuffled,
+               weights=None, save_weights=None):
     if not all(len(v) > 1 and len(set(v)) == len(v) for v in candidates.values()):
         raise ValueError("Every candidate list must contain at least two distinct drivers.")
     frames, traces, coverage = load_traces(clean, cohort)
@@ -180,14 +222,23 @@ def experiment(clean, cohort, candidates, output, epochs, seed, threads, shuffle
         modes.append(("shuffled", shuffled_labels, "predictions_shuffled.csv"))
     losses = []
     for mode, targets, filename in modes:
-        print(f"Training with {mode} labels", flush=True)
-        logits, curve = fit_and_predict(traces, train_indices, test_indices, targets,
-                                        epochs, seed, threads)
+        if weights:
+            print(f"Predicting with the saved network: {mode} labels", flush=True)
+            model, mean, scale = load_model(weights / f"{mode}.npz", names)
+        else:
+            print(f"Training with {mode} labels", flush=True)
+            model, mean, scale, curve = fit_model(traces, train_indices, targets,
+                                                  epochs, seed, threads)
+            losses.extend({"run": mode, "epoch": i, "train_loss": value}
+                          for i, value in enumerate(curve, start=1))
+            if save_weights:
+                save_weights.mkdir(parents=True, exist_ok=True)
+                save_model(save_weights / f"{mode}.npz", model, mean, scale, names)
+        logits = predict(model, mean, scale, traces[test_indices], threads)
         scores = rank_drivers(test, logits, names, candidates)
         scores.to_csv(output / filename, index=False)
-        losses.extend({"run": mode, "epoch": i, "train_loss": value}
-                      for i, value in enumerate(curve, start=1))
-    pd.DataFrame(losses).to_csv(output / "training_loss.csv", index=False)
+    if losses:
+        pd.DataFrame(losses).to_csv(output / "training_loss.csv", index=False)
 
 
 def main():
@@ -200,14 +251,19 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=12)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--threads", type=int, default=4,
+                        help="the reported network was trained with 4 - another number trains a different one")
     parser.add_argument("--shuffled", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--weights", type=Path, help="predict with the network saved here, no training")
+    group.add_argument("--save-weights", type=Path, help="save the trained network here")
     args = parser.parse_args()
     if args.epochs < 1 or args.threads < 1:
         parser.error("epochs and threads must be positive")
     experiment(args.clean, pd.read_parquet(args.cohort),
                json.loads(args.candidates.read_text(encoding="utf-8")),
-               args.output, args.epochs, args.seed, args.threads, args.shuffled)
+               args.output, args.epochs, args.seed, args.threads, args.shuffled,
+               args.weights, args.save_weights)
 
 
 if __name__ == "__main__":
