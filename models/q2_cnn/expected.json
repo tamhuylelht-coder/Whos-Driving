@@ -1,0 +1,37 @@
+{
+  "seed": 42,
+  "made_with": {
+    "data_revision": "18b9f566daff499adf7b0a60e1296fafbdae26f5",
+    "python": "3.13.7",
+    "torch": "2.15.0",
+    "xgboost": "3.4.1",
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel"
+  },
+  "laps": {
+    "CNN": 13755,
+    "CNN top 3": 13755,
+    "CNN known team": 8940,
+    "CNN new team": 4815,
+    "CNN shuffled": 13755,
+    "Closest profile": 13755,
+    "Closest profile top 3": 13755,
+    "XGBoost": 13755,
+    "XGBoost top 3": 13755
+  },
+  "correct": {
+    "CNN": 8113,
+    "CNN top 3": 11222,
+    "CNN known team": 6788,
+    "CNN new team": 1325,
+    "CNN shuffled": 588,
+    "Closest profile": 3952,
+    "Closest profile top 3": 6882,
+    "XGBoost": 3888,
+    "XGBoost top 3": 7273
+  },
+  "named_drivers_sha256": "afc5b5d021c84a9a07902ad9b6b64caef7a74c35626addc4da72de46a525c9a4",
+  "file_sha256": {
+    "observed.npz": "fc0d93a047d6660422e7d140a060bd6cd2de76c6a35f3250268b85f06d03c376",
+    "shuffled.npz": "84c21a2fcb7dd65fd781ca63353ed4ad1a3fdbec1aab4964f365b87917d490e6"
+  }
+}

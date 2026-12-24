@@ -1,2 +1,6 @@
 # Notebook 00 verifies the exact inventory bytes.
 notebooks/snapshot_files.csv text eol=lf
+
+# Q2 scores of the reported run, and the hashes of the network on Hugging Face.
+models/q2_cnn/*.json text eol=lf
+models/q2_cnn/*.csv text eol=lf
