@@ -1,7 +1,7 @@
 """Cut every clean race and qualifying lap into corners.
 
 MAINTENANCE ONLY. The analysis notebooks read the corner files of the pinned release (restored by
-notebooks/00_data_collection.ipynb) and never run this module. data/processed/corner_telemetry/ and
+notebooks/00a_data_release.ipynb) and never run this module. data/processed/corner_telemetry/ and
 data/processed/corner_sessions.csv are read-only inputs checked by SHA-256. When data/processed/input_inventory.csv
 exists this module refuses to write there. To rebuild, use a maintenance checkout or pass --out-dir.
 
@@ -19,7 +19,7 @@ Output: <out-dir>/corner_telemetry/<session_id>.parquet   one row per telemetry 
         <out-dir>/corner_sessions.csv                     one row per session: built, skipped or failed, and why
         report/figures/corners_check.png                  with --plot
         Without --out-dir the folder is data/processed/ (refused when input_inventory.csv exists)
-Why and how well each step works: notebooks/corner_telemetry.ipynb
+Why and how well each step works: notebooks/03a_corner_telemetry.ipynb
 
 How a lap is cut:
   1. A corner is where the car passes closest to the corner's x/y position on the map. Distance alone is not
