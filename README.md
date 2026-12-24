@@ -15,7 +15,7 @@ Comparing teammates reduces differences between cars. Setup, traffic and strateg
 
 ## 2 - Run the analysis
 
-- Use Python 3.13 from the project folder with about 5.13 GB for the release plus space for the environment, staging and outputs
+- Use Python 3.13 from the project folder with about 5.13 GB (decimal, 4.78 GiB as Windows shows it) for the release plus space for the environment, staging and outputs
 - Request access to the [cleaned dataset](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
 - Use a private read token in the login prompt only - skip login if every input already matches the inventory
 
@@ -71,10 +71,9 @@ Check `data/processed/q2_cnn/coverage.csv` for trace availability,
 | [03](notebooks/03_Q2_identification.ipynb) | Can we name the driver from one lap? | q2_split.csv, q2_results*.csv and q2_cnn_comparison.csv |
 | [04](notebooks/04_Q3_race_winner.ipynb) | Can we predict the race winner, and does driver style help? | q3_features.csv, q3_results.csv and q3_predictions.csv |
 | [05](notebooks/05_Q4_radio.ipynb) | Do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
-| [06](notebooks/06_Q5_Extra.ipynb) | Do the Q4 radio results change Q1, Q2 and Q3? | q5_summary.csv and q5_*.png |
 
 - Figures go to `report/figures/` - the notebooks contain the interpretation and limitations
-- Notebooks 05 and 06 need the private race audio or the Q4 outputs built from it - without access, run 00a to 04
+- Notebook 05 needs the private race audio or the Q4 outputs built from it - without access, run 00a to 04
 - The forecast pilot and the final report build are separate team deliverables
 - The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/03a_corner_telemetry.ipynb` outside the numbered run
 - Original source reconstruction uses `src/`, requirements-maintenance.txt, external services and raw inputs in a separate workspace - it can change the clean tables
