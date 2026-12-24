@@ -4,7 +4,7 @@
 - Sources include Jolpica, TracingInsights, FastF1, OpenF1 and FIA documents - see notebook 00 for changes by year
 - Follow the dataset access terms and source licences - the release card identifies CC BY-NC-SA 4.0
 - Use the environment and login described in [the project README](../README.md)
-- Notebook 00 checks [the inventory](../notebooks/snapshot_files.csv) and restores 1,031 Parquet inputs and 1 CSV as needed - raw files and MP3s are outside this download
+- Notebook 00 checks [the inventory](../notebooks/snapshot_files.csv) and restores 1,031 Parquet inputs and 1 CSV as needed - the [raw files](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw) and [MP3s](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio) are in private team datasets, outside this download
 - Treat `clean/`, `processed/corner_telemetry/` and `processed/corner_sessions.csv` as read-only inputs after 00
 - The session register identifies 2026_04_FP1 as Miami - compare 2022_02_Q, 2024_T1_D3 and 2026_04_FP1 across laps, sessions and stints
 - Expect 423,923 lap rows, 251 corner files and 10 skipped sessions - check explanations in 01 before comparing coverage
