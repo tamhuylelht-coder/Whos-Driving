@@ -68,7 +68,7 @@ python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipyn
 - Keep this order - Q2 and Q3 read `style_laps.parquet` from Q1
 - The command recreates the output files listed in section 4. Add `--inplace` to save the cell outputs
 - The timeout is per cell in seconds - increase it for slow first downloads
-- Notebook 03a downloads the trained Q2 network, so it needs access to it (see Q2 below). Training it again is optional
+- Notebook 03a trains the Q2 CNN, which takes about 10 to 15 minutes. 
 - In a restricted Windows profile, set `JUPYTER_CONFIG_DIR` and `JUPYTER_DATA_DIR` to writable folders under `.venv` before running
 - See [data access and verification](data/README.md) for the input revision and recovery steps
 
@@ -89,13 +89,9 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
 ### Q2 raw telemetry comparison
 
 - Notebook 03a passes its training and test lap IDs and candidate drivers to `src.q2_cnn`
-- A separate PyTorch process reads the telemetry for each race, scores the 2025 laps with a 1D CNN and ranks the drivers
+- A separate PyTorch process reads the telemetry for each race, fits a 1D CNN on the eligible 2021-2024 laps and ranks drivers for 2025
 - The CNN comparison uses the test laps available to all three methods. The corner-feature tables keep their full sample
-- **Default run:** downloads the network we trained once on the eligible 2021–2024 laps from [Hugging Face](https://huggingface.co/maxVinstappen/q2-cnn-weights). Ask the team for access and use the same `hf auth login` as for the dataset. Your computer still reads the raw telemetry and predicts every lap itself. The notebook checks the file hashes against `models/q2_cnn/expected.json` and stops if a reported percentage changes at 1 decimal
-- **Train it again:** set `RETRAIN_CNN = True` in the settings cell. This trains 5 networks with seeds 42 to 46 and writes them to `data/processed/q2_cnn/retrained`. This needs no access to the shared network and does not overwrite it
-- **Why we share the network:** training again on another computer can end slightly differently, even with the same seed. `models/q2_cnn/seed_runs.csv` shows how much the 5 networks differ
-- **Test the script:** `python -m unittest tests.test_q2_cnn`
-- **Check the run:** `data/processed/q2_cnn/coverage.csv` shows trace availability and `data/processed/q2_cnn_by_track.csv` has the breakdown by circuit. After retraining, each seed folder has its own `training_loss.csv`
+- Check `data/processed/q2_cnn/coverage.csv` for trace availability and `data/processed/q2_cnn/training_loss.csv` for the observed and shuffled runs. `data/processed/q2_cnn_by_track.csv` has the breakdown by circuit
 
 ## 4 - Follow the evidence
 
@@ -161,8 +157,6 @@ Whos-Driving/
 │       ├── telemetry.py              # Compact car telemetry, one file per session
 │       ├── radio_audio.py            # Radio audio folders, checked
 │       └── common.py                 # Shared helpers
-├── models/q2_cnn/                # Reported Q2 scores and hashes of the trained network
-├── tests/                        # test_q2_cnn.py
 ├── labels/
 │   └── radio_labels.csv            # Radio order labels for Q4
 ├── data/                         # README.md and processed/q2_split.csv are tracked
