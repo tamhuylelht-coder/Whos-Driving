@@ -16,7 +16,15 @@ Comparing teammates reduces differences between cars. Setup, traffic and strateg
 ## 2 - Run the analysis
 
 - Use Python 3.13 from the project folder with about 5.13 GB (decimal, 4.78 GiB as Windows shows it) for the release plus space for the environment, staging and outputs
-- Request access to the [cleaned dataset](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
+- Request access to the [cleaned dataset](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
+- The data is in 3 Hugging Face datasets - the notebooks download only the first one
+
+| Dataset | What it holds | Access |
+|---|---|---|
+| [Cleaned](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) | Tables, telemetry and corner files that the notebooks read | Public page, access on request |
+| [Raw](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw) | Files as collected, before cleaning, without audio | Private, team only |
+| [Raw-Audio](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio) | Team radio MP3 files and order labels, for Q4 | Private, team only |
+
 - Use a private read token in the login prompt only - skip login if every input already matches the inventory
 
 ```powershell
@@ -38,7 +46,7 @@ python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipyn
 - With access, run these from the root after notebook 00a - the voice step takes about 10 minutes and downloads its speaker model on first use
 
 ```text
-hf download maxVinstappen/Whos-Driving-F1-Dataset-Comm-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
+hf download maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
 python -m src.q4_voice
 python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
 ```
