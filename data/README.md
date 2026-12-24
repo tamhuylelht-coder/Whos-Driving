@@ -1,6 +1,6 @@
 # Data access and provenance
 
-- The [cleaned release](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned/tree/18b9f566daff499adf7b0a60e1296fafbdae26f5) covers 2020-2026 - see its dataset card and dictionary for attribution and field definitions
+- The [cleaned release](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned/tree/18b9f566daff499adf7b0a60e1296fafbdae26f5) covers 2020-2026 - see its dataset card and dictionary for attribution and field definitions
 - Sources include Jolpica, TracingInsights, FastF1, OpenF1 and FIA documents - see notebook 00 for changes by year
 - Follow the dataset access terms and source licences - the release card identifies CC BY-NC-SA 4.0
 - Use the environment and login described in [the project README](../README.md)

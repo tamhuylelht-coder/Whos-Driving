@@ -16,7 +16,7 @@ Comparing teammates reduces differences between cars. Setup, traffic and strateg
 ## 2 - Run the analysis
 
 - Use Python 3.13 from the project folder with about 5.13 GB (decimal, 4.78 GiB as Windows shows it) for the release plus space for the environment, staging and outputs
-- Request access to the [cleaned dataset](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
+- Request access to the [cleaned dataset](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
 - Use a private read token in the login prompt only - skip login if every input already matches the inventory
 
 ```powershell
@@ -38,7 +38,7 @@ python -X utf8 -m jupyter execute --timeout=3600 notebooks/00_data_collection.ip
 - With access, run these from the root after notebook 00 - the voice step takes about 10 minutes and downloads its speaker model on first use
 
 ```text
-hf download maxVinstappen/Whos-Driving-F1-Dataset-Comm-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
+hf download maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
 python -m src.q4_voice
 python -X utf8 -m jupyter execute --timeout=900 notebooks/06_Q4_radio.ipynb
 ```
