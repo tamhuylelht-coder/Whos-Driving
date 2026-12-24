@@ -19,7 +19,7 @@ Output: <out-dir>/corner_telemetry/<session_id>.parquet   one row per telemetry 
         <out-dir>/corner_sessions.csv                     one row per session: built, skipped or failed, and why
         report/figures/corners_check.png                  with --plot
         Without --out-dir the folder is data/processed/ (refused when input_inventory.csv exists)
-Why and how well each step works: notebooks/03a_corner_telemetry.ipynb
+Why and how well each step works: notebooks/check/corner_telemetry.ipynb
 
 How a lap is cut:
   1. A corner is where the car passes closest to the corner's x/y position on the map. Distance alone is not

@@ -30,7 +30,7 @@ hf auth login
 - Select this environment in a notebook editor and restart and run all cells in each notebook in order, or run this command in the active environment
 
 ```text
-python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipynb notebooks/00b_corner_checks.ipynb notebooks/01_eda.ipynb notebooks/02_Q1_teammates.ipynb notebooks/03_Q2_identification.ipynb notebooks/04_Q3_race_winner.ipynb
+python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipynb notebooks/00b_corner_checks.ipynb notebooks/01_eda.ipynb notebooks/02_Q1_teammates.ipynb notebooks/03a_Q2_identification.ipynb notebooks/04_Q3_race_winner.ipynb
 ```
 
 - Keep this order - Q2 and Q3 read `style_laps.parquet` from Q1
@@ -50,7 +50,7 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
 
 ### Q2 raw telemetry comparison
 
-Notebook 03 passes its training and test lap IDs and candidate drivers to
+Notebook 03a passes its training and test lap IDs and candidate drivers to
 `src.q2_cnn`. A separate PyTorch process reads the telemetry for each race,
 fits a 1D CNN on the eligible 2021–2024 laps and ranks drivers for 2025.
 The CNN comparison uses the test laps available to all three methods.
@@ -68,20 +68,20 @@ Check `data/processed/q2_cnn/coverage.csv` for trace availability,
 | [00b](notebooks/00b_corner_checks.ipynb) | Which corner sessions can we use? | corner_audit.csv |
 | [01](notebooks/01_eda.ipynb) | What changes across seasons and sources? | eda_seasons.csv |
 | [02](notebooks/02_Q1_teammates.ipynb) | Can we measure consistent teammate differences? | style_laps.parquet, q1_averaged_style.parquet and q1_*.csv |
-| [03](notebooks/03_Q2_identification.ipynb) | Can we name the driver from one lap? | q2_split.csv, q2_results*.csv and q2_cnn_comparison.csv |
+| [03a](notebooks/03a_Q2_identification.ipynb) | Can we name the driver from one lap? | q2_split.csv, q2_results*.csv and q2_cnn_comparison.csv |
 | [04](notebooks/04_Q3_race_winner.ipynb) | Can we predict the race winner, and does driver style help? | q3_features.csv, q3_results.csv and q3_predictions.csv |
 | [05](notebooks/05_Q4_radio.ipynb) | Do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
 
 - Figures go to `report/figures/` - the notebooks contain the interpretation and limitations
 - Notebook 05 needs the private race audio or the Q4 outputs built from it - without access, run 00a to 04
 - The forecast pilot and the final report build are separate team deliverables
-- The original collector notebook is now `notebooks/reference_raw_collection.ipynb` - keep it and `notebooks/03a_corner_telemetry.ipynb` outside the numbered run
+- The evidence notebooks in `notebooks/check/` stay outside the numbered run - `raw_data_collection.ipynb` (the original collector report, which needs the raw downloads) and `corner_telemetry.ipynb` (the tests of `src/corners.py`, which reads the pinned corner files)
 - Original source reconstruction uses `src/`, requirements-maintenance.txt, external services and raw inputs in a separate workspace - it can change the clean tables
 - Do not publish private data, audio, credentials or team notes
 
 ## Optional chronological benchmark and replay pilot
 
-[Phuong’s experiment](experiments/phuong) tests driver identification on later races in the same season. It uses a different split and feature set from notebook 03. It leaves the numbered notebooks and their outputs unchanged.
+[Phuong’s experiment](experiments/phuong) tests driver identification on later races in the same season. It uses a different split and feature set from notebook 03a. It leaves the numbered notebooks and their outputs unchanged.
 
 From the repository root, use a separate Python 3.13 environment with the cleaned data from notebook 00a. Set `F1_CLEAN` to use another local clean directory. The benchmark reads race telemetry and tables for 2023–2025.
 
