@@ -1,17 +1,25 @@
 """Cut every clean race and qualifying lap into corners.
 
-Usage:  python -m src.corners                        all sessions, skips files that exist
-        python -m src.corners --force                build everything again
-        python -m src.corners --sessions 2024_01_R   only these sessions
-        python -m src.corners --plot 2024_01_R       draw one lap per session with the pieces marked
+MAINTENANCE ONLY. The analysis notebooks read the corner files of the pinned release (restored by
+notebooks/00a_data_release.ipynb) and never run this module. data/processed/corner_telemetry/ and
+data/processed/corner_sessions.csv are read-only inputs checked by SHA-256. When data/processed/input_inventory.csv
+exists this module refuses to write there. To rebuild, use a maintenance checkout or pass --out-dir.
 
-Input:  data/clean/ (track/corners, reference/events, timing/laps, telemetry)
-Output: data/processed/corner_telemetry/<session_id>.parquet   one row per telemetry sample in a corner:
+Usage:  python -m src.corners --out-dir <folder>                    all sessions, skips files that exist
+        python -m src.corners --out-dir <folder> --force            build everything again
+        python -m src.corners --out-dir <folder> --sessions 2024_01_R   only these sessions (race and qualifying ids)
+        python -m src.corners --seasons 2024 2025                   only these seasons (default 2021 to 2026, never 2020)
+        python -m src.corners --workers 4                           parallel sessions (default 6)
+        python -m src.corners --plot 2024_01_R                      draw one lap per session with the pieces marked
+
+Input:  data/clean/ (track/corners, reference/events, reference/sessions, timing/laps, telemetry)
+Output: <out-dir>/corner_telemetry/<session_id>.parquet   one row per telemetry sample in a corner:
             session_id, driver_id, driver_number, lap_number, corner, from_corner_m, lap_time_s,
             speed_kph, throttle_pct, brake, gear, by_distance, gap_s, is_good
-        data/processed/corner_sessions.csv                     one row per session: built or skipped, and why
-        report/figures/corners_check.png                       with --plot
-Why and how well each step works: notebooks/corner_telemetry.ipynb
+        <out-dir>/corner_sessions.csv                     one row per session: built, skipped or failed, and why
+        report/figures/corners_check.png                  with --plot
+        Without --out-dir the folder is data/processed/ (refused when input_inventory.csv exists)
+Why and how well each step works: notebooks/check/corner_telemetry.ipynb
 
 How a lap is cut:
   1. A corner is where the car passes closest to the corner's x/y position on the map. Distance alone is not
@@ -33,11 +41,23 @@ Quality flags (rows are flagged, not deleted):
   gap_s        longest time without a new reading in this piece. Normal is about 0.3 s
   is_good      not by_distance and gap_s at most 1 s. Use these for braking points
 Laps where the feed was frozen for more than 30% of the time are dropped (almost all are 2026 round 11, race).
+Other laps are left out too and are not counted in the log: a lap with 100 samples or fewer, and a lap that does not
+pass every corner of the map in order. In a built session, clean_laps - laps_frozen - laps_kept counts all of them.
+Each lap starts at distance 0 on the line, so a corner within 250 m of the start/finish line has a shorter piece.
+
+Status in corner_sessions.csv:
+  built    the file was written
+  skipped  nothing to build, with the reason (no clean dry lap, no laps in the timing table, no matching map, ...)
+  failed   an error stopped this session only. The reason holds the error. The next run tries it again
 """
 from __future__ import annotations
 
 import argparse
+import os
+import re
+import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -47,8 +67,10 @@ from scipy.spatial import cKDTree
 from src.data.common import ROOT, setup_logging, write_parquet
 
 CLEAN = ROOT / "data" / "clean"
-OUT = ROOT / "data" / "processed" / "corner_telemetry"
-REPORT = ROOT / "data" / "processed" / "corner_sessions.csv"
+OUT = ROOT / "data" / "processed" / "corner_telemetry"         # pinned release files: read-only
+REPORT = ROOT / "data" / "processed" / "corner_sessions.csv"   # pinned release file: read-only
+INVENTORY = ROOT / "data" / "processed" / "input_inventory.csv"  # written by notebook 00 once the release is verified
+SESSION_ID = re.compile(r"^\d{4}_\d{2}_[RQ]$")                  # race and qualifying only, e.g. 2024_01_R
 BEFORE_M, AFTER_M = 250, 150
 STEP_M = 2                      # the lap is searched every 2 m
 WIDE_M, NARROW_M = 400, 80      # how far from the expected place a corner is searched, first and second pass
@@ -226,10 +248,25 @@ def cut(g: pd.DataFrame, at: np.ndarray, names: np.ndarray) -> pd.DataFrame:
     return g.assign(corner=names[k[keep]], from_corner_m=(d[keep] - at[k[keep]]).astype("float32"))
 
 
-def build(sid: str) -> dict:
-    season, rnd = int(sid[:4]), int(sid[5:7])
-    info = {"session_id": sid, "status": "skipped", "reason": "", "map": "", "corners": 0, "clean_laps": 0,
+def blank(sid: str) -> dict:
+    """One row of corner_sessions.csv with nothing built yet."""
+    return {"session_id": sid, "status": "skipped", "reason": "", "map": "", "corners": 0, "clean_laps": 0,
             "laps_frozen": 0, "laps_kept": 0, "pieces": 0, "pieces_good": 0, "median_miss_m": np.nan, "rows": 0}
+
+
+def build(sid: str, out: Path = OUT) -> dict:
+    """Build one session. An error is reported as status 'failed', so one bad session does not stop the others."""
+    if not SESSION_ID.match(sid):
+        return blank(sid) | {"reason": "not a race or qualifying session"}
+    try:
+        return build_session(sid, out)
+    except Exception as e:  # noqa: BLE001 - the run continues and the reason goes into the log
+        return blank(sid) | {"status": "failed", "reason": f"{type(e).__name__}: {e}"[:200]}
+
+
+def build_session(sid: str, out_dir: Path) -> dict:
+    season, rnd = int(sid[:4]), int(sid[5:7])
+    info = blank(sid)
     parts, counts = race_parts(sid)
     info |= counts
     if not parts:
@@ -262,19 +299,19 @@ def build(sid: str) -> dict:
     out["is_good"] = ~out.by_distance & (out.gap_s <= MAX_GAP_S)
     out["session_id"] = sid
     assert not out.duplicated(["driver_number", "lap_number", "lap_time_s"]).any(), "a sample is in two corners"
-    write_parquet(out[COLUMNS], OUT / f"{sid}.parquet")
+    write_parquet(out[COLUMNS], out_dir / f"{sid}.parquet")
     piece = out.groupby(["driver_number", "lap_number", "corner"]).is_good.first()
     return info | {"status": "built", "map": name, "corners": len(c), "laps_kept": int(ok.sum()), "pieces": len(piece),
                    "pieces_good": int(piece.sum()), "median_miss_m": round(float(np.nanmedian(miss)), 1), "rows": len(out)}
 
 
-def plot(sessions: list[str]) -> None:
+def plot(sessions: list[str], out: Path = OUT) -> None:
     """Fastest clean lap of each session: speed, with each piece shaded and the corner marked."""
     import matplotlib.pyplot as plt
 
     fig, axs = plt.subplots(len(sessions), 1, figsize=(15, 3.1 * len(sessions)), squeeze=False)
     for ax, sid in zip(axs[:, 0], sessions):
-        p = pd.read_parquet(OUT / f"{sid}.parquet")
+        p = pd.read_parquet(out / f"{sid}.parquet")
         n, lap = p.groupby(["driver_number", "lap_number"]).lap_time_s.max().idxmin()
         p = p[p.driver_number.eq(n) & p.lap_number.eq(lap)]
         t = pd.read_parquet(CLEAN / "telemetry" / sid[:4] / f"{sid}.parquet")
@@ -304,26 +341,43 @@ def main() -> None:
     ap.add_argument("--plot", nargs="+", metavar="SESSION")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--out-dir", type=Path, help="write corner_telemetry/ and corner_sessions.csv here instead of data/processed/")
     a = ap.parse_args()
+    out, report = (a.out_dir / "corner_telemetry", a.out_dir / "corner_sessions.csv") if a.out_dir else (OUT, REPORT)
     if a.plot:
-        return plot(a.plot)
+        return plot(a.plot, out)
+    if not a.out_dir and INVENTORY.exists():
+        sys.exit("Refusing to write into data/processed/: those files are the pinned release (input_inventory.csv exists). "
+                 "Pass --out-dir <folder> to build somewhere else.")
     log = setup_logging("corners")
     laps = pd.read_parquet(CLEAN / "timing" / "laps.parquet", columns=["session_id", "season", "session_code"]).drop_duplicates()
-    todo = a.sessions or sorted(laps[laps.season.isin(a.seasons) & laps.session_code.isin(["R", "Q"])].session_id)
-    old = pd.read_csv(REPORT) if REPORT.exists() else pd.DataFrame(columns=["session_id", "status"])
+    sessions = pd.read_parquet(CLEAN / "reference" / "sessions.parquet", columns=["session_id", "season", "session_code"])
+    seasons = laps.season.isin(a.seasons) & laps.session_code.isin(["R", "Q"])
+    listed = sessions.season.isin(a.seasons) & sessions.session_code.isin(["R", "Q"])
+    todo = a.sessions or sorted(set(laps[seasons].session_id) | set(sessions[listed].session_id))  # also sessions without laps
+    wrong = [s for s in todo if not SESSION_ID.match(s)]
+    if wrong:
+        log.warning("not race or qualifying sessions, left out: %s", wrong)
+        todo = [s for s in todo if SESSION_ID.match(s)]
+    old = pd.read_csv(report) if report.exists() else pd.DataFrame(columns=["session_id", "status"])
     if not a.force:
-        done = {s for s in old.loc[old.status.eq("built"), "session_id"] if (OUT / f"{s}.parquet").exists()}
+        done = {s for s in old.loc[old.status.eq("built"), "session_id"] if (out / f"{s}.parquet").exists()}
         todo = [s for s in todo if s not in done]
-    rows = []
+    no_laps = [s for s in todo if s not in set(laps.session_id)]  # e.g. 2025_17_Q: listed, but the timing table has no lap
+    rows = [blank(s) | {"reason": "no laps in the timing table"} for s in no_laps]
+    todo = [s for s in todo if s not in no_laps]
     with ProcessPoolExecutor(a.workers) as pool:
-        for f in as_completed([pool.submit(build, s) for s in todo]):
+        for f in as_completed([pool.submit(build, s, out) for s in todo]):
             rows.append(f.result())
-            log.info("%d/%d %s", len(rows), len(todo), {k: v for k, v in rows[-1].items() if v != ""})
+            log.info("%d/%d %s", len(rows) - len(no_laps), len(todo), {k: v for k, v in rows[-1].items() if v != ""})
     if rows:
         new = pd.DataFrame(rows)
         new = pd.concat([old[~old.session_id.isin(new.session_id)].reindex(columns=new.columns), new] if len(old) else [new]).sort_values("session_id")
-        new.to_csv(REPORT, index=False)
-        log.info("built %d, skipped %d", new.status.eq("built").sum(), new.status.eq("skipped").sum())
+        report.parent.mkdir(parents=True, exist_ok=True)
+        tmp = report.with_name(report.name + ".tmp")  # write beside the target, then rename, so a crash cannot leave half a log
+        new.to_csv(tmp, index=False)
+        os.replace(tmp, report)
+        log.info("built %d, skipped %d, failed %d", new.status.eq("built").sum(), new.status.eq("skipped").sum(), new.status.eq("failed").sum())
 
 
 if __name__ == "__main__":

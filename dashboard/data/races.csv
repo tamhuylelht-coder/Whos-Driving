@@ -1,0 +1,144 @@
+session_id,season,round,event_name,circuit_id,locality,shape
+2020_01_R,2020,1,Austrian Grand Prix,red_bull_ring,Spielberg,
+2020_02_R,2020,2,Styrian Grand Prix,red_bull_ring,Spielberg,
+2020_03_R,2020,3,Hungarian Grand Prix,hungaroring,Budapest,
+2020_04_R,2020,4,British Grand Prix,silverstone,Silverstone,
+2020_05_R,2020,5,70th Anniversary Grand Prix,silverstone,Silverstone,
+2020_06_R,2020,6,Spanish Grand Prix,catalunya,Barcelona,
+2020_07_R,2020,7,Belgian Grand Prix,spa,Spa,
+2020_08_R,2020,8,Italian Grand Prix,monza,Monza,
+2020_09_R,2020,9,Tuscan Grand Prix,mugello,Mugello,
+2020_10_R,2020,10,Russian Grand Prix,sochi,Sochi,
+2020_11_R,2020,11,Eifel Grand Prix,nurburgring,Nürburg,
+2020_12_R,2020,12,Portuguese Grand Prix,portimao,Portimão,
+2020_13_R,2020,13,Emilia Romagna Grand Prix,imola,Imola,
+2020_15_R,2020,15,Bahrain Grand Prix,bahrain,Sakhir,
+2020_16_R,2020,16,Sakhir Grand Prix,bahrain,Sakhir,
+2020_17_R,2020,17,Abu Dhabi Grand Prix,yas_marina,Abu Dhabi,
+2021_01_R,2021,1,Bahrain Grand Prix,bahrain,Sakhir,bahrain
+2021_02_R,2021,2,Emilia Romagna Grand Prix,imola,Imola,imola
+2021_03_R,2021,3,Portuguese Grand Prix,portimao,Portimão,portimao
+2021_04_R,2021,4,Spanish Grand Prix,catalunya,Barcelona,catalunya_2022
+2021_05_R,2021,5,Monaco Grand Prix,monaco,Monte Carlo,monaco
+2021_06_R,2021,6,Azerbaijan Grand Prix,baku,Baku,baku
+2021_07_R,2021,7,French Grand Prix,ricard,Le Castellet,ricard
+2021_08_R,2021,8,Styrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2021_09_R,2021,9,Austrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2021_10_R,2021,10,British Grand Prix,silverstone,Silverstone,silverstone
+2021_11_R,2021,11,Hungarian Grand Prix,hungaroring,Budapest,hungaroring
+2021_13_R,2021,13,Dutch Grand Prix,zandvoort,Zandvoort,zandvoort
+2021_14_R,2021,14,Italian Grand Prix,monza,Monza,monza
+2021_15_R,2021,15,Russian Grand Prix,sochi,Sochi,sochi
+2021_17_R,2021,17,United States Grand Prix,americas,Austin,americas
+2021_18_R,2021,18,Mexico City Grand Prix,rodriguez,Mexico City,rodriguez
+2021_19_R,2021,19,São Paulo Grand Prix,interlagos,São Paulo,interlagos
+2021_20_R,2021,20,Qatar Grand Prix,losail,Lusail,losail
+2021_21_R,2021,21,Saudi Arabian Grand Prix,jeddah,Jeddah,jeddah
+2021_22_R,2021,22,Abu Dhabi Grand Prix,yas_marina,Abu Dhabi,yas_marina
+2022_01_R,2022,1,Bahrain Grand Prix,bahrain,Sakhir,bahrain
+2022_02_R,2022,2,Saudi Arabian Grand Prix,jeddah,Jeddah,jeddah
+2022_03_R,2022,3,Australian Grand Prix,albert_park,Melbourne,albert_park
+2022_04_R,2022,4,Emilia Romagna Grand Prix,imola,Imola,imola
+2022_05_R,2022,5,Miami Grand Prix,miami,Miami,miami
+2022_06_R,2022,6,Spanish Grand Prix,catalunya,Barcelona,catalunya_2022
+2022_07_R,2022,7,Monaco Grand Prix,monaco,Monte Carlo,monaco
+2022_08_R,2022,8,Azerbaijan Grand Prix,baku,Baku,baku
+2022_09_R,2022,9,Canadian Grand Prix,villeneuve,Montreal,villeneuve
+2022_10_R,2022,10,British Grand Prix,silverstone,Silverstone,silverstone
+2022_11_R,2022,11,Austrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2022_12_R,2022,12,French Grand Prix,ricard,Le Castellet,ricard
+2022_13_R,2022,13,Hungarian Grand Prix,hungaroring,Budapest,hungaroring
+2022_14_R,2022,14,Belgian Grand Prix,spa,Spa,spa
+2022_15_R,2022,15,Dutch Grand Prix,zandvoort,Zandvoort,zandvoort
+2022_16_R,2022,16,Italian Grand Prix,monza,Monza,monza
+2022_17_R,2022,17,Singapore Grand Prix,marina_bay,Marina Bay,marina_bay
+2022_18_R,2022,18,Japanese Grand Prix,suzuka,Suzuka,
+2022_19_R,2022,19,United States Grand Prix,americas,Austin,americas
+2022_20_R,2022,20,Mexico City Grand Prix,rodriguez,Mexico City,rodriguez
+2022_21_R,2022,21,São Paulo Grand Prix,interlagos,São Paulo,interlagos
+2022_22_R,2022,22,Abu Dhabi Grand Prix,yas_marina,Abu Dhabi,yas_marina
+2023_01_R,2023,1,Bahrain Grand Prix,bahrain,Sakhir,bahrain
+2023_02_R,2023,2,Saudi Arabian Grand Prix,jeddah,Jeddah,jeddah
+2023_03_R,2023,3,Australian Grand Prix,albert_park,Melbourne,albert_park
+2023_04_R,2023,4,Azerbaijan Grand Prix,baku,Baku,baku
+2023_05_R,2023,5,Miami Grand Prix,miami,Miami,miami
+2023_06_R,2023,6,Monaco Grand Prix,monaco,Monte Carlo,monaco
+2023_07_R,2023,7,Spanish Grand Prix,catalunya,Barcelona,catalunya
+2023_08_R,2023,8,Canadian Grand Prix,villeneuve,Montreal,villeneuve
+2023_09_R,2023,9,Austrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2023_10_R,2023,10,British Grand Prix,silverstone,Silverstone,silverstone
+2023_11_R,2023,11,Hungarian Grand Prix,hungaroring,Budapest,hungaroring
+2023_12_R,2023,12,Belgian Grand Prix,spa,Spa,spa
+2023_13_R,2023,13,Dutch Grand Prix,zandvoort,Zandvoort,zandvoort
+2023_14_R,2023,14,Italian Grand Prix,monza,Monza,monza
+2023_15_R,2023,15,Singapore Grand Prix,marina_bay,Marina Bay,marina_bay
+2023_16_R,2023,16,Japanese Grand Prix,suzuka,Suzuka,suzuka
+2023_17_R,2023,17,Qatar Grand Prix,losail,Lusail,losail
+2023_18_R,2023,18,United States Grand Prix,americas,Austin,americas
+2023_19_R,2023,19,Mexico City Grand Prix,rodriguez,Mexico City,rodriguez
+2023_20_R,2023,20,São Paulo Grand Prix,interlagos,São Paulo,interlagos
+2023_21_R,2023,21,Las Vegas Grand Prix,vegas,Las Vegas,vegas
+2023_22_R,2023,22,Abu Dhabi Grand Prix,yas_marina,Abu Dhabi,yas_marina
+2024_01_R,2024,1,Bahrain Grand Prix,bahrain,Sakhir,bahrain
+2024_02_R,2024,2,Saudi Arabian Grand Prix,jeddah,Jeddah,jeddah
+2024_03_R,2024,3,Australian Grand Prix,albert_park,Melbourne,albert_park
+2024_04_R,2024,4,Japanese Grand Prix,suzuka,Suzuka,suzuka
+2024_05_R,2024,5,Chinese Grand Prix,shanghai,Shanghai,shanghai
+2024_06_R,2024,6,Miami Grand Prix,miami,Miami,miami
+2024_07_R,2024,7,Emilia Romagna Grand Prix,imola,Imola,imola
+2024_08_R,2024,8,Monaco Grand Prix,monaco,Monte Carlo,monaco
+2024_09_R,2024,9,Canadian Grand Prix,villeneuve,Montreal,villeneuve
+2024_10_R,2024,10,Spanish Grand Prix,catalunya,Barcelona,catalunya
+2024_11_R,2024,11,Austrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2024_12_R,2024,12,British Grand Prix,silverstone,Silverstone,silverstone
+2024_13_R,2024,13,Hungarian Grand Prix,hungaroring,Budapest,hungaroring
+2024_14_R,2024,14,Belgian Grand Prix,spa,Spa,spa
+2024_15_R,2024,15,Dutch Grand Prix,zandvoort,Zandvoort,zandvoort
+2024_16_R,2024,16,Italian Grand Prix,monza,Monza,monza
+2024_17_R,2024,17,Azerbaijan Grand Prix,baku,Baku,baku
+2024_18_R,2024,18,Singapore Grand Prix,marina_bay,Marina Bay,marina_bay
+2024_19_R,2024,19,United States Grand Prix,americas,Austin,americas
+2024_20_R,2024,20,Mexico City Grand Prix,rodriguez,Mexico City,rodriguez
+2024_21_R,2024,21,São Paulo Grand Prix,interlagos,São Paulo,
+2024_22_R,2024,22,Las Vegas Grand Prix,vegas,Las Vegas,vegas
+2024_23_R,2024,23,Qatar Grand Prix,losail,Lusail,losail
+2024_24_R,2024,24,Abu Dhabi Grand Prix,yas_marina,Abu Dhabi,yas_marina
+2025_01_R,2025,1,Australian Grand Prix,albert_park,Melbourne,
+2025_02_R,2025,2,Chinese Grand Prix,shanghai,Shanghai,shanghai
+2025_03_R,2025,3,Japanese Grand Prix,suzuka,Suzuka,suzuka
+2025_04_R,2025,4,Bahrain Grand Prix,bahrain,Sakhir,
+2025_05_R,2025,5,Saudi Arabian Grand Prix,jeddah,Jeddah,jeddah
+2025_06_R,2025,6,Miami Grand Prix,miami,Miami,miami
+2025_07_R,2025,7,Emilia Romagna Grand Prix,imola,Imola,imola
+2025_08_R,2025,8,Monaco Grand Prix,monaco,Monte Carlo,monaco
+2025_09_R,2025,9,Spanish Grand Prix,catalunya,Barcelona,catalunya
+2025_10_R,2025,10,Canadian Grand Prix,villeneuve,Montreal,villeneuve
+2025_11_R,2025,11,Austrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2025_12_R,2025,12,British Grand Prix,silverstone,Silverstone,silverstone
+2025_13_R,2025,13,Belgian Grand Prix,spa,Spa,spa
+2025_14_R,2025,14,Hungarian Grand Prix,hungaroring,Budapest,hungaroring
+2025_15_R,2025,15,Dutch Grand Prix,zandvoort,Zandvoort,zandvoort
+2025_16_R,2025,16,Italian Grand Prix,monza,Monza,monza
+2025_17_R,2025,17,Azerbaijan Grand Prix,baku,Baku,baku
+2025_18_R,2025,18,Singapore Grand Prix,marina_bay,Marina Bay,marina_bay
+2025_19_R,2025,19,United States Grand Prix,americas,Austin,americas
+2025_20_R,2025,20,Mexico City Grand Prix,rodriguez,Mexico City,rodriguez
+2025_21_R,2025,21,São Paulo Grand Prix,interlagos,São Paulo,interlagos
+2025_22_R,2025,22,Las Vegas Grand Prix,vegas,Las Vegas,vegas
+2025_23_R,2025,23,Qatar Grand Prix,losail,Lusail,losail
+2025_24_R,2025,24,Abu Dhabi Grand Prix,yas_marina,Abu Dhabi,yas_marina
+2026_01_R,2026,1,Australian Grand Prix,albert_park,Melbourne,albert_park
+2026_04_R,2026,4,Miami Grand Prix,miami,Miami,miami
+2026_05_R,2026,5,Canadian Grand Prix,villeneuve,Montreal,villeneuve
+2026_06_R,2026,6,Monaco Grand Prix,monaco,Monte Carlo,
+2026_07_R,2026,7,Barcelona Grand Prix,catalunya,Barcelona,catalunya
+2026_08_R,2026,8,Austrian Grand Prix,red_bull_ring,Spielberg,red_bull_ring
+2026_09_R,2026,9,British Grand Prix,silverstone,Silverstone,silverstone
+2026_10_R,2026,10,Belgian Grand Prix,spa,Spa,spa
+2026_11_R,2026,11,Hungarian Grand Prix,hungaroring,Budapest,
+2026_12_R,2026,12,Dutch Grand Prix,zandvoort,Zandvoort,zandvoort
+2026_13_R,2026,13,Italian Grand Prix,monza,Monza,
+2026_14_R,2026,14,Spanish Grand Prix,madring,Madrid,madring
+2026_15_R,2026,15,Azerbaijan Grand Prix,baku,Baku,baku
+2026_16_R,2026,16,Bahrain Grand Prix in Malaysia,sepang,Kuala Lumpur,sepang
+2026_17_R,2026,17,Singapore Grand Prix,marina_bay,Marina Bay,marina_bay

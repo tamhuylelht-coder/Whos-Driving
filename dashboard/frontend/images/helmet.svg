@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" role="img" aria-label="Side view of a helmet">
+  <!-- Own drawing. The colours are replaced per team in frontend/shared/filters.js, and 00 by the driver's number -->
+  <path d="M10 62 C 6 28 32 6 64 6 C 94 6 112 26 113 50 L 108 74 L 112 90 C 104 100 88 104 72 104 L 34 102 C 20 96 12 80 10 62 Z" fill="#ffd23f"/>
+  <path d="M10 62 C 12 80 20 96 34 102 L 72 104 C 88 104 104 100 112 90 L 108 76 C 84 88 40 86 10 62 Z" fill="#b98f12"/>
+  <path d="M66 38 L 112 42 C 114 52 112 62 108 70 L 72 66 C 62 60 60 44 66 38 Z" fill="#15171a" stroke="#6a717c" stroke-width="2"/>
+  <path d="M74 45 L 104 48" stroke="#8b929d" stroke-width="4" stroke-linecap="round"/>
+  <text x="36" y="62" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="34" fill="#15171a">00</text>
+</svg>
