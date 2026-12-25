@@ -1,0 +1,238 @@
+{
+ "2022": {
+  "mean": {
+   "grid": 10.56578947368421,
+   "team_pace": 10.5,
+   "brake_start_m_rel": -0.5513816932753426,
+   "min_speed_kph_rel": -0.20826744058514335,
+   "throttle_on_m_rel": 0.4832393858167855,
+   "apex_gear_rel": -0.0061418873758912135
+  },
+  "std": {
+   "grid": 5.8289956826165845,
+   "team_pace": 4.020648114134796,
+   "brake_start_m_rel": 3.6842952977216306,
+   "min_speed_kph_rel": 1.1925147591181853,
+   "throttle_on_m_rel": 5.410687254239036,
+   "apex_gear_rel": 0.1595820119269866
+  },
+  "models": {
+   "Grid only": {
+    "inputs": [
+     "grid"
+    ],
+    "intercept": -4.753619111000228,
+    "coef": [
+     -2.3523253069575105
+    ]
+   },
+   "Grid + team pace": {
+    "inputs": [
+     "grid",
+     "team_pace"
+    ],
+    "intercept": -5.041037037441429,
+    "coef": [
+     -2.0143276204218514,
+     -0.7422319509674207
+    ]
+   },
+   "Grid + team pace + style": {
+    "inputs": [
+     "grid",
+     "team_pace",
+     "brake_start_m_rel",
+     "min_speed_kph_rel",
+     "throttle_on_m_rel",
+     "apex_gear_rel"
+    ],
+    "intercept": -5.03829380769869,
+    "coef": [
+     -1.595250978294559,
+     -0.4646324161091436,
+     -0.010003251632056863,
+     0.8494239517618059,
+     0.6188429584263607,
+     -0.2606049051319306
+    ]
+   }
+  }
+ },
+ "2023": {
+  "mean": {
+   "grid": 10.565853658536586,
+   "team_pace": 10.5,
+   "brake_start_m_rel": -0.5325589330261579,
+   "min_speed_kph_rel": -0.1952340484162563,
+   "throttle_on_m_rel": 0.42913229122678026,
+   "apex_gear_rel": -0.005775365503258418
+  },
+  "std": {
+   "grid": 5.822301856145639,
+   "team_pace": 3.888382663720192,
+   "brake_start_m_rel": 3.436420535254138,
+   "min_speed_kph_rel": 1.179784984732866,
+   "throttle_on_m_rel": 5.492327739311765,
+   "apex_gear_rel": 0.16312125191358048
+  },
+  "models": {
+   "Grid only": {
+    "inputs": [
+     "grid"
+    ],
+    "intercept": -4.956905856578076,
+    "coef": [
+     -2.515498529517188
+    ]
+   },
+   "Grid + team pace": {
+    "inputs": [
+     "grid",
+     "team_pace"
+    ],
+    "intercept": -5.332626238307796,
+    "coef": [
+     -1.9927707834764117,
+     -0.9848088808683061
+    ]
+   },
+   "Grid + team pace + style": {
+    "inputs": [
+     "grid",
+     "team_pace",
+     "brake_start_m_rel",
+     "min_speed_kph_rel",
+     "throttle_on_m_rel",
+     "apex_gear_rel"
+    ],
+    "intercept": -5.59883870673884,
+    "coef": [
+     -1.4729514335678178,
+     -0.5875018224556212,
+     0.20140049223642972,
+     1.0692431973921803,
+     0.02110249017658778,
+     -0.2933666175035871
+    ]
+   }
+  }
+ },
+ "2024": {
+  "mean": {
+   "grid": 10.542857142857143,
+   "team_pace": 10.5,
+   "brake_start_m_rel": -0.4777342158690225,
+   "min_speed_kph_rel": -0.168499802197243,
+   "throttle_on_m_rel": 0.5028684769504117,
+   "apex_gear_rel": -0.004101893130519264
+  },
+  "std": {
+   "grid": 5.802870049004031,
+   "team_pace": 3.893666744875358,
+   "brake_start_m_rel": 3.2407491779588105,
+   "min_speed_kph_rel": 1.1997048747773618,
+   "throttle_on_m_rel": 5.60264278698934,
+   "apex_gear_rel": 0.16090423327987646
+  },
+  "models": {
+   "Grid only": {
+    "inputs": [
+     "grid"
+    ],
+    "intercept": -5.435489526920919,
+    "coef": [
+     -2.8926858972367557
+    ]
+   },
+   "Grid + team pace": {
+    "inputs": [
+     "grid",
+     "team_pace"
+    ],
+    "intercept": -6.199447490113781,
+    "coef": [
+     -2.168158347580025,
+     -1.5237710623445846
+    ]
+   },
+   "Grid + team pace + style": {
+    "inputs": [
+     "grid",
+     "team_pace",
+     "brake_start_m_rel",
+     "min_speed_kph_rel",
+     "throttle_on_m_rel",
+     "apex_gear_rel"
+    ],
+    "intercept": -6.775919454397608,
+    "coef": [
+     -1.573521048305663,
+     -0.9326697472847784,
+     0.1429445814673765,
+     1.508047394873412,
+     -0.21368217808168377,
+     -0.3938776492486712
+    ]
+   }
+  }
+ },
+ "2025": {
+  "mean": {
+   "grid": 10.52558941920644,
+   "team_pace": 10.49235192639448,
+   "brake_start_m_rel": -0.3936499791821885,
+   "min_speed_kph_rel": -0.15016105649151495,
+   "throttle_on_m_rel": 0.56403328147256,
+   "apex_gear_rel": -0.004935163405099322
+  },
+  "std": {
+   "grid": 5.7900360462657865,
+   "team_pace": 3.973154661898933,
+   "brake_start_m_rel": 3.0738663356885545,
+   "min_speed_kph_rel": 1.2025486000735937,
+   "throttle_on_m_rel": 5.7573731226596925,
+   "apex_gear_rel": 0.15565462900076737
+  },
+  "models": {
+   "Grid only": {
+    "inputs": [
+     "grid"
+    ],
+    "intercept": -5.551597155415815,
+    "coef": [
+     -2.982550579345776
+    ]
+   },
+   "Grid + team pace": {
+    "inputs": [
+     "grid",
+     "team_pace"
+    ],
+    "intercept": -6.179139805110676,
+    "coef": [
+     -2.2354177026548436,
+     -1.4168236888833292
+    ]
+   },
+   "Grid + team pace + style": {
+    "inputs": [
+     "grid",
+     "team_pace",
+     "brake_start_m_rel",
+     "min_speed_kph_rel",
+     "throttle_on_m_rel",
+     "apex_gear_rel"
+    ],
+    "intercept": -6.7473707848226026,
+    "coef": [
+     -1.6744002363620567,
+     -1.0163641700988015,
+     0.3353595765566912,
+     1.1814303075725021,
+     -0.21537626473761748,
+     -0.2004464487153971
+    ]
+   }
+  }
+ }
+}

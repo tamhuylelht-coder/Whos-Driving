@@ -167,6 +167,18 @@ To open a notebook in an editor instead, choose the same environment and use res
 - The CNN comparison uses the test laps available to all three methods. The corner-feature tables keep their full sample
 - Check `data/processed/q2_cnn/coverage.csv` for trace availability. `data/processed/q2_cnn_by_track.csv` has the breakdown by circuit
 
+### Dashboard
+
+The [dashboard](dashboard/README.md) shows the results of Q1 to Q4 on one interactive web page. It reads small prepared tables in `dashboard/data/`, so it needs neither the dataset nor a Hugging Face login. It has its own environment:
+
+```text
+python -m venv dashboard/.venv
+dashboard/.venv/Scripts/python -m pip install -r dashboard/requirements.txt
+dashboard/.venv/Scripts/python -m streamlit run dashboard/app.py
+```
+
+On macOS or Linux, use `dashboard/.venv/bin/python`. The page opens at http://localhost:8501. The [dashboard README](dashboard/README.md) explains the views, the tests and how to rebuild its tables after a rerun.
+
 ## 4 - Follow the evidence
 
 | Notebook | Question | Output under data/processed |
@@ -247,6 +259,15 @@ Whos-Driving/
 │   ├── README.md                   # Data access, verification and recovery
 │   ├── processed/                  # Notebook outputs (not in Git)
 │   └── clean/                      # The restored release (not in Git)
+├── dashboard/                    # Interactive web page with the results (its own README has the full map)
+│   ├── app.py                      # Starts the app
+│   ├── frontend/                   # The page: HTML, CSS and JavaScript
+│   ├── backend/                    # Reads the tables, and the scripts that build them
+│   ├── data/                       # Small prepared tables
+│   ├── static/                     # Driver photos and corner speeds
+│   ├── tests/                      # test_dashboard.py
+│   ├── requirements.txt            # Its own pins
+│   └── README.md                   # Views, file map, tests and credits
 ├── experiments/
 │   └── phuong/                   # Chronological benchmark and replay pilot (section 6)
 │       ├── src/                    # Benchmark, forecast, pilot and report code
@@ -256,7 +277,7 @@ Whos-Driving/
 ├── report/
 │   └── figures/                  # Figures written by the notebooks
 ├── requirements.txt              # The one requirements file
-├── LICENSE                       # MIT (code)
+├── LICENSE                       # MIT for the code, and the licences of data, photos and car drawing
 └── README.md                     # This file
 ```
 
@@ -305,7 +326,8 @@ No single source covers every season, so the release combines several public one
 
 ### Licences and privacy
 
-- **Code:** MIT licence (see [LICENSE](LICENSE))
+- **Code:** MIT licence, including the dashboard code (see [LICENSE](LICENSE))
+- **Dashboard files:** the prepared tables and corner speeds are under CC BY-NC-SA 4.0, the car drawing under CC BY 4.0, and each driver photo under its own free licence (see [photo credits](dashboard/data/photo_credits.csv))
 - **Data:** the cleaned release is under CC BY-NC-SA 4.0, as its release card states. Follow the source licences listed in [data/README.md](data/README.md)
 - **Pinned revision:** the data revision is written once, in `notebooks/snapshot_revision.txt`. Notebook 00a checks every file against a stored SHA-256 fingerprint, so everyone works from the same data
 - **Private material:** the radio audio, access tokens and credentials stay private. Do not publish private data, audio, credentials or team notes
@@ -314,7 +336,7 @@ No single source covers every season, so the release combines several public one
 
 | Name | Main task | Reviews |
 |---|---|---|
-| Le Huy Tam (leader) | Project setup; Q2: closest-profile and XGBoost model; finalize repository structure and merges | Q1: simplify, create vector style feature; Q3: checks for leakage; Report: rewrite motivation and problem definition; EDA: thorough read through code and output figures |
+| Le Huy Tam (leader) | Project setup; Q2: closest-profile and XGBoost model; finalize repository structure and merges; helped build the core component of the dashboard | Q1: simplify, create vector style feature; Q3: checks for leakage; Report: rewrite motivation and problem definition; EDA: thorough read through code and output figures |
 | Nguyen Hong Khanh | Finalize pipeline; data collection and cleaning; split laps to corners; EDA; Q4 radio; dashboard | Q1 and Q2: charts, relative paths, conclusions; Q4: label checks, multiple-test correction, survival table, earlier-race traits, wording |
 | Nguyen The Minh Duc | Q1: teammate analysis; design presentation slides | EDA: input checks, Q1 funnel, stricter teammate check, numbered tables |
 | Do Viet Phuong | Q2: 1D CNN on raw traces; bonus experiment with chronological benchmark, podium simulation and replay tool | Slide: recheck numbers from outputs, proof-read slides |
