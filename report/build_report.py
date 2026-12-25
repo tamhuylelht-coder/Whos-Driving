@@ -3,8 +3,9 @@
 Install once:  python -m pip install -r report/requirements-report.txt
 Run:           python report/build_report.py
 
-The course format is 12 pt Times New Roman with 2.5 cm margins, and at most 10 pages for the main report.
-The script stops if the main report or one of the extra pages is too long.
+The report uses 12 pt Times New Roman with 2 cm margins. The course allows at most 10 pages for the main report.
+The script stops if the main report, or the extra parts together, are too long.
+References follow IEEE style, numbered in the order first cited.
 
 In report.md:
 - a picture is ![short description](figures/name.png "12cm"), where 12cm is its width on the page,
@@ -24,35 +25,44 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from xhtml2pdf import pisa
 from xhtml2pdf.default import DEFAULT_FONT
+from xhtml2pdf.xhtml2pdf_reportlab import PmlTable
+
+PmlTable.split = lambda self, width, height: []      # a table moves to the next page whole, never cut in two
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "report.md"
 OUTPUT = HERE / "Whos_Driving_Report.pdf"
 
 MAIN_PAGES = 10
-FIRST_EXTRA = "Team information"          # the first heading after the main report
-EXTRA_PAGES = {"Team information": 1, "Individual reflections": 3, "References": 1}
+EXTRA_PARTS = ["Team contribution statement", "Individual reflections", "References", "Appendix", "Bonus stage"]
+MAX_EXTRA_PAGES = 7      # their page allowances added together: 1 + 3 + 1 + 1 + 1
 
 CSS = """
 @page {
     size: a4 portrait;
-    margin: 2.5cm 2.5cm 2.5cm 2.5cm;
-    @frame footer { -pdf-frame-content: footer; bottom: 1cm; left: 2.5cm; right: 2.5cm; height: 0.8cm; }
+    margin: 2cm 2cm 2cm 2cm;
+    @frame footer { -pdf-frame-content: footer; bottom: 0.7cm; left: 2cm; right: 2cm; height: 0.8cm; }
 }
-body { font-family: reportfont; font-size: 12pt; line-height: 1.12; color: #000000; }
-h1 { font-size: 20pt; margin: 0 0 2pt 0; }
-h2 { font-size: 15pt; margin: 9pt 0 3pt 0; color: #1f3a5f; -pdf-keep-with-next: true; }
-h3 { font-size: 12.5pt; margin: 6pt 0 2pt 0; color: #1f3a5f; -pdf-keep-with-next: true; }
-p { margin: 0 0 5pt 0; }
+body { font-family: reportfont; font-size: 12pt; line-height: 1.08; color: #000000; text-align: justify; }
+h1 { font-size: 20pt; margin: 0 0 6pt 0; text-align: center; }
+h2 { font-size: 16pt; margin: 6pt 0 3pt 0; -pdf-keep-with-next: true; }
+h2.ruled { border-top: 0.75pt solid #000000; padding-top: 5pt; }
+h3 { font-size: 13.5pt; margin: 4pt 0 2pt 0; -pdf-keep-with-next: true; }
+h4 { font-size: 12pt; margin: 2pt 0 1pt 0; -pdf-keep-with-next: true; }
+hr { color: #000000; height: 0.75pt; margin: 1pt 0 3pt 0; }
+p { margin: 0 0 4pt 0; }
 ul, ol { margin: 0 0 4pt 0; }
 li { margin: 0 0 1pt 0; }
+ol li { text-align: left; }
+.lead { -pdf-keep-with-next: true; }
 a { color: #1a56a0; text-decoration: none; }
 code { font-family: reportfont; }
-table { margin: 2pt 0 6pt 0; }
-th { background-color: #e8edf3; font-weight: bold; text-align: left; }
-th, td { border: 0.5pt solid #bbbbbb; padding: 2pt 4pt 1pt 4pt; font-size: 10.5pt; vertical-align: top; }
+table { margin: 1pt 0 5pt 0; }
+th { background-color: #f0f0f0; font-weight: bold; }
+th, td { border: 0.75pt solid #000000; padding: 1.5pt 5pt 0.5pt 5pt; font-size: 10pt; vertical-align: top; text-align: left; }
 .figure { text-align: center; margin: 3pt 0 0 0; -pdf-keep-with-next: true; }
-.caption { font-size: 10.5pt; color: #333333; margin: 0 0 6pt 0; }
+.caption { font-size: 10.5pt; color: #333333; margin: 0 0 6pt 0; text-align: center; }
+.reference { margin: 0 0 0 0.9cm; text-indent: -0.9cm; text-align: left; font-size: 11pt; }
 #footer { text-align: center; font-size: 9pt; color: #555555; }
 """
 
@@ -97,29 +107,50 @@ def place_figures(html: str) -> str:
     return re.sub(r"<p><em>(Figure \w+\..*?)</em></p>", r'<p class="caption">\1</p>', html, flags=re.S)
 
 
+def rule_sections(html: str) -> str:
+    """Draw a line above each section heading, and keep a lead-in sentence with its list or table."""
+    html = re.sub(r"<p>((?:(?!</p>).)*)</p>(\s*<table>)", r'<p class="lead">\1</p>\2', html, flags=re.S)
+    html = re.sub(r"<p>((?:(?!</p>).)*:)</p>(\s*<[uo]l>)", r'<p class="lead">\1</p>\2', html, flags=re.S)
+    pages = []
+    for page in html.split("<pdf:nextpage />"):
+        opening = page.lstrip().startswith("<h2>")
+        ruled = page.replace("<h2>", '<h2 class="ruled">')
+        pages.append(ruled.replace('<h2 class="ruled">', "<h2>", 1) if opening else ruled)
+    return "<pdf:nextpage />".join(pages)
+
+
+def hang_references(html: str) -> str:
+    """Every entry under References has a hanging indent."""
+    return re.sub(r"(<h2[^>]*>[\d. ]*References</h2>)(.*?)(?=<h2|<pdf:nextpage)",
+                  lambda match: match.group(1) + match.group(2).replace("<p>", '<p class="reference">'), html, flags=re.S)
+
+
 def find_file(uri: str, _rel: str) -> str:
     """Picture paths in report.md are relative to the report folder."""
     return uri if uri.startswith(("http:", "https:", "data:")) else str(HERE / uri)
 
 
 def check_pages() -> None:
-    """Stop if a part of the report is longer than the course allows."""
+    """Stop if the report is longer than the course allows. Only the appendix starts on a new page."""
     pages = [page.extract_text() for page in PdfReader(OUTPUT).pages]
     start = {}
-    for title in EXTRA_PAGES:
-        found = [i for i, text in enumerate(pages) if title in [line.strip() for line in text.splitlines()]]
-        if not found:
-            sys.exit(f"The part '{title}' does not start on its own page.")
-        start[title] = found[0]
-    main_pages = start[FIRST_EXTRA]
+    for title in EXTRA_PARTS:
+        for number, text in enumerate(pages):
+            lines = [re.sub(r"^\d+\.\s*", "", line.strip()) for line in text.splitlines() if line.strip()]
+            lines = [line for line in lines if not re.fullmatch(r"Page \d*", line)]
+            if title in lines:
+                start[title] = (number, lines.index(title) == 0)          # page, and whether it is at the top
+        if title not in start:
+            sys.exit(f"The part '{title}' is missing.")
+    if not start["Appendix"][1]:
+        sys.exit("The appendix does not start on its own page.")
+    page, at_top = start[EXTRA_PARTS[0]]
+    main_pages = page if at_top else page + 1          # the main report may end part way down a page
     print(f"Main report: {main_pages} pages (limit {MAIN_PAGES}) | whole PDF: {len(pages)} pages")
     if main_pages > MAIN_PAGES:
         sys.exit("The main report is too long.")
-    ends = sorted(start.values()) + [len(pages)]
-    for title, first in start.items():
-        length = ends[ends.index(first) + 1] - first
-        if length > EXTRA_PAGES[title]:
-            sys.exit(f"'{title}' has {length} pages, the limit is {EXTRA_PAGES[title]}.")
+    if len(pages) - main_pages > MAX_EXTRA_PAGES:
+        sys.exit("The extra parts are too long.")
 
 
 def main() -> None:
@@ -131,7 +162,8 @@ def main() -> None:
     register_font()
     body = markdown.markdown(text, extensions=["tables", "sane_lists"])
     body = place_figures(set_column_widths(body)).replace("<!-- new page -->", "<pdf:nextpage />")
-    footer = '<div id="footer">Page <pdf:pagenumber /> of <pdf:pagecount /></div>'
+    body = hang_references(rule_sections(body))
+    footer = '<div id="footer">Page <pdf:pagenumber /></div>'
     page = f"<html><head><style>{CSS}</style></head><body>{footer}{body}</body></html>"
 
     os.chdir(HERE)          # the PDF library reads pictures only from the folder it runs in
