@@ -224,7 +224,10 @@ data/raw/
 data/reference/
 data/logs/
 data/cache/
+data/cache_old/
 data/processed/*
+data/processed_old/
+data/clean_ref
 *.parquet.tmp
 data/clean/
 data/share_drive/
