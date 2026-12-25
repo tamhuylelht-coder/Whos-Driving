@@ -38,7 +38,8 @@ def predict(scores, classes, test, model):
     return rows
 
 
-def run(year):
+def run(year, weights=None):
+    """weights: folder with the saved networks. None trains the network of this season."""
     laps = pd.read_parquet(CACHE / f"laps_{year}.parquet")
     last = races("results/race_results").groupby("season")["round"].max().loc[year]
     train = split(laps, last)
@@ -91,9 +92,10 @@ def run(year):
                     for sid, idx in test.groupby("session_id").indices.items():
                         imp.append((sid, col, rep, (base[idx] - hit[idx]).mean()))
     np.savez(CACHE / f"training_{year}.npz", train=train, labels=y)
-    subprocess.run(
-        [sys.executable, "-m", "src.q2_experiments.cnn", str(year)], check=True, cwd=ROOT
-    )
+    command = [sys.executable, "-m", "src.q2_experiments.cnn", str(year)]
+    if weights is not None:
+        command += ["--weights", str(weights)]
+    subprocess.run(command, check=True, cwd=ROOT)
     trials.append(
         predict(np.load(CACHE / f"scores_{year}.npy"), classes, test, "1D CNN")
     )

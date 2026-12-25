@@ -1,0 +1,5 @@
+inputs,won,log_loss
+Grid + team pace,12,1.34
++ minimum speed only,14,1.239
++ the other three habits,9,1.369
++ all four habits,14,1.201

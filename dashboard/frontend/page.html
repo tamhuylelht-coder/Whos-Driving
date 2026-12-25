@@ -1,0 +1,27 @@
+<main id="app">
+  <aside class="side" aria-label="Filters">
+    <h1>Who’s Driving?</h1>
+    <div class="phone-buttons"><button class="open-words" type="button">New to F1?</button><button class="open-filters" type="button" aria-expanded="false"></button></div>
+    <div class="fields">
+      <div class="who">
+        <div class="slot"><button class="pick" id="driver" type="button" aria-haspopup="dialog"></button></div>
+        <div class="slot"><button class="pick" id="mate" type="button" aria-haspopup="dialog"></button></div>
+      </div>
+      <div class="slot"><button class="pick wide" id="track" type="button" aria-haspopup="dialog"></button></div>
+      <div class="seasons" role="group" aria-label="Seasons"></div>
+      <button class="race" type="button" hidden></button>
+    </div>
+    <div class="found"><p role="status"><b></b> <span></span></p><button class="plain" id="clear" type="button">Clear filters</button><small></small></div>
+    <div class="garage"></div>
+    <button class="plain" id="open-credits" type="button">Credits and sources</button>
+  </aside>
+  <div class="main" tabindex="-1">
+    <div class="top"><nav class="tabs" aria-label="Views"></nav><button class="open-words" type="button">New to F1?</button></div>
+    <div class="views"></div>
+  </div>
+  <div class="pop" role="dialog" hidden></div>
+  <div class="tip" role="status" hidden></div>
+  <dialog class="words-window"><form method="dialog"><button class="plain">Close</button></form><div></div></dialog>
+  <dialog class="credits"><form method="dialog"><button class="plain">Close</button></form><div></div></dialog>
+  <dialog class="measure"><form method="dialog"><button class="plain">Close</button></form><div></div></dialog>
+</main>
