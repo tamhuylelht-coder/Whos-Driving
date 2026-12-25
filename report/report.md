@@ -101,7 +101,7 @@ We cut 251 race and qualifying sessions from 2021 to 2026. Ten more were wet and
 
 *Figure 2. Left: median finish for each starting position. The dashed line means finishing where you started. Right: share of drivers without a classified finish.*
 
-**Radio needs checking before use.** Some transcripts are too long for their audio, and some audio files are copies of the same short sound attached to several drivers. Q4 leaves out the 18 race clips with an impossible transcript.
+**Radio needs checking before use.** Some transcripts are too long for their audio, and some audio files are copies of the same short sound attached to several drivers. Q4 leaves out 119 race clips: 101 with copied audio, 14 with copied audio and an impossible transcript, and 4 with only an impossible transcript.
 
 ## 4. Research questions and findings
 
@@ -235,7 +235,7 @@ Push is the only result that survives a strict correction for the 30 tests we ra
 
 ## 6. Pilot and reproducibility
 
-Our pilot is a chain of Jupyter notebooks that runs from data to predictions. It verifies the data, checks the corner files, explores the data, compares teammates (Q1), names the driver of each 2025 lap (Q2), gives every driver a win chance for each 2025 race (Q3) and analyses the radio (Q4, which needs the private race audio). To reproduce it, use Python 3.13 and follow the README:
+Our pilot is a chain of Jupyter notebooks that runs from data to predictions. It verifies the data, checks the corner files, explores the data, compares teammates (Q1), names the driver of each 2025 lap (Q2), gives every driver a win chance for each 2025 race (Q3) and analyses the radio (Q4, which needs the race audio from the gated Hugging Face repository). To reproduce it, use Python 3.13 and follow the README:
 
 1. Run `python -m pip install -r requirements.txt`, then `hf auth login` with approved access to the data.
 2. Run the numbered notebooks with the one command in the README.
