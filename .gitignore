@@ -221,10 +221,10 @@ __marimo__/
 
 # Project data (restored by notebook 00, too large for git)
 data/raw/
+data/reference/
 data/logs/
 data/cache/
 data/processed/*
-!data/processed/q2_split.csv
 *.parquet.tmp
 data/clean/
 data/share_drive/

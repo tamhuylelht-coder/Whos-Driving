@@ -215,7 +215,10 @@ Whos-Driving/
 │   │   ├── corner_telemetry.ipynb    # Tests of src/corners.py
 │   │   └── raw_data_collection.ipynb # Original collection report (needs raw data)
 │   └── figures/sources/            # Source screenshots used by the collection report
-├── tests/q2_experiments/         # Unit tests for src/q2_experiments
+├── tests/                        # Unit tests
+│   ├── test_q2_cnn.py              # Tests of src/q2_cnn.py
+│   └── q2_experiments/             # Tests of src/q2_experiments
+├── models/q2_cnn/                # Hashes and scores of the shared Q2 CNN (weights are on Hugging Face)
 ├── src/                          # Code the notebooks call
 │   ├── corners.py                  # Cut each lap into corners
 │   ├── q2_cnn.py                   # Q2 1D CNN, run in its own process
@@ -259,7 +262,7 @@ Whos-Driving/
 
 ## 6 - Within-season identification and optional replay pilot
 
-Notebook [03b](notebooks/03b_Q2_split_experiments.ipynb) tests driver identification on later races in the same season (Phuong's experiment). It uses a different split, model settings and feature set from notebook 03a. Its code is in `src/q2_experiments/` and its outputs go to `data/processed/q2_experiments/`. To run its tests: `python -m unittest tests.q2_experiments.test_project`.
+Notebook [03b](notebooks/03b_Q2_split_experiments.ipynb) tests driver identification on later races in the same season (Phuong's experiment). It uses a different split, model settings and feature set from notebook 03a. Its code is in `src/q2_experiments/` and its outputs go to `data/processed/q2_experiments/`. To run its tests: `python -m unittest tests.q2_experiments.test_project`. The tests of the CNN in notebook 03a: `python -m unittest tests.test_q2_cnn`.
 
 The forecast, radio and replay pilot below stay in [experiments/phuong](experiments/phuong).
 
