@@ -224,7 +224,6 @@ data/raw/
 data/logs/
 data/cache/
 data/processed/*
-!data/processed/q2_split.csv
 *.parquet.tmp
 data/clean/
 data/share_drive/

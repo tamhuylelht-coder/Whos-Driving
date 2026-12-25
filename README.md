@@ -54,7 +54,7 @@ All versions are pinned with `==` in `requirements.txt`, for Python 3.13.
 Run the notebooks in order, each one in a fresh kernel. In a notebook editor, select the environment above and use restart and run all. Or run this command in the active environment:
 
 ```text
-python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipynb notebooks/00b_corner_checks.ipynb notebooks/01_eda.ipynb notebooks/02_Q1_teammates.ipynb notebooks/03a_Q2_identification.ipynb notebooks/04_Q3_race_winner.ipynb
+python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipynb notebooks/00b_corner_checks.ipynb notebooks/01_eda.ipynb notebooks/02_Q1_teammates.ipynb notebooks/03a_Q2_identification.ipynb notebooks/03b_Q2_split_experiments.ipynb notebooks/04_Q3_race_winner.ipynb
 ```
 
 - Keep this order - Q2 and Q3 read `style_laps.parquet` from Q1
@@ -69,7 +69,7 @@ python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipyn
 Q4 uses the order labels in `labels/radio_labels.csv`. It also needs the race audio, which is not in the pinned release. The audio is in a private team repository on Hugging Face, so ask the team for access. With access, run these from the repository root after notebook 00a. The voice step takes about 10 minutes and downloads its speaker model on first use.
 
 ```text
-hf download maxVinstappen/Whos-Driving-F1-Dataset-Comm-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
+hf download maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
 python -X utf8 -m jupyter execute --timeout=900 notebooks/00c_radio_checks.ipynb
 python -m src.q4_voice
 python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
@@ -95,6 +95,7 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
 | [01](notebooks/01_eda.ipynb) | What changes across seasons and sources? | eda_seasons.csv |
 | [02](notebooks/02_Q1_teammates.ipynb) | Q1: can we measure consistent teammate differences? | style_laps.parquet, q1_averaged_style.parquet and q1_*.csv |
 | [03a](notebooks/03a_Q2_identification.ipynb) | Q2: can we name the driver from one lap? | q2_split.csv, q2_results*.csv and q2_cnn_*.csv |
+| [03b](notebooks/03b_Q2_split_experiments.ipynb) | Q2: can we name the driver in later races of the same season? | q2_experiments/ |
 | [04](notebooks/04_Q3_race_winner.ipynb) | Q3: can we predict the race winner, and does driver style help? | q3_features.csv, q3_results.csv and q3_predictions.csv |
 | [05](notebooks/05_Q4_radio.ipynb) | Q4: do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
 
@@ -121,6 +122,7 @@ Whos-Driving/
 │   ├── 01_eda.ipynb                # Exploratory data analysis
 │   ├── 02_Q1_teammates.ipynb       # Q1: driving style between teammates
 │   ├── 03a_Q2_identification.ipynb # Q2: name the driver from one lap
+│   ├── 03b_Q2_split_experiments.ipynb # Q2: later races of the same season
 │   ├── 04_Q3_race_winner.ipynb     # Q3: predict the race winner
 │   ├── 05_Q4_radio.ipynb           # Q4: team radio orders and voice stress
 │   ├── snapshot_revision.txt       # The one place the data revision is written
@@ -128,9 +130,11 @@ Whos-Driving/
 │   │   ├── corner_telemetry.ipynb    # Tests of src/corners.py
 │   │   └── raw_data_collection.ipynb # Original collection report (needs raw data)
 │   └── figures/sources/            # Source screenshots used by the collection report
+├── tests/q2_experiments/         # Unit tests for src/q2_experiments
 ├── src/                          # Code the notebooks call
 │   ├── corners.py                  # Cut each lap into corners
 │   ├── q2_cnn.py                   # Q2 1D CNN, run in its own process
+│   ├── q2_experiments/             # Q2 within-season split (notebook 03b): features, identify, cnn, sensitivity, common, run
 │   ├── q4_radio.py                 # Q4: match radio clips to race laps
 │   ├── q4_voice.py                 # Q4: voice measurements (needs the private audio)
 │   ├── data/                       # Downloaders for the raw sources (maintenance only)
@@ -151,9 +155,9 @@ Whos-Driving/
 │       └── common.py                 # Shared helpers
 ├── labels/
 │   └── radio_labels.csv            # Radio order labels for Q4
-├── data/                         # README.md and processed/q2_split.csv are tracked
+├── data/                         # Only README.md is tracked
 │   ├── README.md                   # Data access, verification and recovery
-│   ├── processed/                  # Notebook outputs (not in Git, except q2_split.csv)
+│   ├── processed/                  # Notebook outputs (not in Git)
 │   └── clean/                      # The restored release (not in Git)
 ├── experiments/
 │   └── phuong/                   # Chronological benchmark and replay pilot (section 6)
@@ -168,19 +172,17 @@ Whos-Driving/
 └── README.md                     # This file
 ```
 
-## 6 - Optional chronological benchmark and replay pilot
+## 6 - Within-season identification and optional replay pilot
 
-[Phuong's experiment](experiments/phuong) tests driver identification on later races in the same season. It uses a different split, model settings and feature set from notebook 03a. It leaves the numbered notebooks and their outputs unchanged.
+Notebook [03b](notebooks/03b_Q2_split_experiments.ipynb) tests driver identification on later races in the same season (Phuong's experiment). It uses a different split, model settings and feature set from notebook 03a. Its code is in `src/q2_experiments/` and its outputs go to `data/processed/q2_experiments/`. To run its tests: `python -m unittest tests.q2_experiments.test_project`.
 
-From the repository root, use a separate Python 3.13 environment with the cleaned data from notebook 00a. Set `F1_CLEAN` to use another local clean directory. The benchmark reads race telemetry and tables for 2023-2025.
+The forecast, radio and replay pilot below stay in [experiments/phuong](experiments/phuong).
+
+The pilot uses a separate Python 3.13 environment and the cleaned data from notebook 00a. Set `F1_CLEAN` to use another local clean directory.
 
 ```bash
 python -m pip install -r experiments/phuong/requirements.txt
-python experiments/phuong/src/run.py
-python experiments/phuong/tests/test_project.py
 ```
-
-The final eight rounds of each season are held out. Each of the 23 races with usable laps has equal weight. The [1D CNN](experiments/phuong/results/identification.png) averaged 76.7% accuracy among known drivers and 87.0% between known teammates on the original team snapshot. The [score table](experiments/phuong/results/identification.csv) includes the all-driver result and race bootstrap intervals. Car and sensor differences may contribute to recognition. [Feature importance](experiments/phuong/results/importance.png) measures the effect of shuffling one input at a time for XGBoost.
 
 For the optional historical forecast and radio pilot, supply the private race MP3s under the clean directory and set `F1_RADIO_REVIEW` to the experiment's private transcript review CSV with columns `session_id,audio_file,order,reviewed`. This separate review is specific to the pilot. The [48-race comparison](experiments/phuong/results/forecast_metrics.csv) found no clear forecast improvement from adding driving style. The [per-race chart](experiments/phuong/results/podium_change.png) shows changes in podium Brier score. Negative values favor adding style.
 
@@ -209,7 +211,7 @@ No single source covers every season, so the release combines several public one
 | [FIA documents](https://www.fia.com) | 2024 to 2026 | Declared car upgrades |
 
 - **Team release:** [Who's Driving F1 Dataset, Cleaned](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned), pinned to revision `18b9f566daff499adf7b0a60e1296fafbdae26f5` (gated, so request access). It holds 423,923 laps, and notebook 00a checks all 1,032 input files against a stored SHA-256 fingerprint
-- **Radio audio:** kept in a separate private repository (`maxVinstappen/Whos-Driving-F1-Dataset-Comm-Audio`) and not part of the release
+- **Radio audio:** kept in a separate private repository (`maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio`) and not part of the release
 - **Labels:** `labels/radio_labels.csv` is in this repository
 - See [data access and verification](data/README.md) for recovery steps and known exclusions
 
