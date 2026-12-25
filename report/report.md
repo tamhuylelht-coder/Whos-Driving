@@ -161,7 +161,7 @@ We cut 251 race and qualifying sessions from 2021 to 2026. Ten more were wet and
 
 ![Bar chart of driver identification accuracy by method](figures/q2_cnn_comparison.png "10.5cm")
 
-*Figure 4. Share of 2025 laps where the correct driver was the first choice (dark) or in the top three (light), for the methods scored on the same 13,755 laps.*
+*Figure 4. Share of 2025 laps where the correct driver was the first choice (dark) or in the top three (light). Methods marked \* (logistic regression and random forest) are scored on 13,785 laps, the others on 13,755.*
 
 **Driver or car?** We split the 2025 laps by whether the driver had raced for that team before. The CNN named 75.9% of laps for the 11 drivers in a known team, but only 27.5% for the 6 in a new team. Hamilton is the clearest case: in his first Ferrari season, 75% of his laps were named as Sainz, who drove that Ferrari before him. Hülkenberg is the exception, at 90% after moving to Sauber.
 
