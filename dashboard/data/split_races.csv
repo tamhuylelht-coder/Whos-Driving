@@ -1,0 +1,179 @@
+model,session_id,set,event_name
+2023,2023_01_R,train,Bahrain Grand Prix
+2023,2023_02_R,train,Saudi Arabian Grand Prix
+2023,2023_03_R,train,Australian Grand Prix
+2023,2023_04_R,train,Azerbaijan Grand Prix
+2023,2023_05_R,train,Miami Grand Prix
+2023,2023_06_R,train,Monaco Grand Prix
+2023,2023_07_R,train,Spanish Grand Prix
+2023,2023_08_R,train,Canadian Grand Prix
+2023,2023_09_R,train,Austrian Grand Prix
+2023,2023_10_R,train,British Grand Prix
+2023,2023_11_R,train,Hungarian Grand Prix
+2023,2023_12_R,train,Belgian Grand Prix
+2023,2023_13_R,train,Dutch Grand Prix
+2023,2023_14_R,train,Italian Grand Prix
+2023,2023_15_R,test,Singapore Grand Prix
+2023,2023_16_R,test,Japanese Grand Prix
+2023,2023_17_R,test,Qatar Grand Prix
+2023,2023_18_R,test,United States Grand Prix
+2023,2023_19_R,test,Mexico City Grand Prix
+2023,2023_20_R,test,São Paulo Grand Prix
+2023,2023_21_R,test,Las Vegas Grand Prix
+2023,2023_22_R,test,Abu Dhabi Grand Prix
+2024,2024_01_R,train,Bahrain Grand Prix
+2024,2024_02_R,train,Saudi Arabian Grand Prix
+2024,2024_03_R,train,Australian Grand Prix
+2024,2024_04_R,train,Japanese Grand Prix
+2024,2024_05_R,train,Chinese Grand Prix
+2024,2024_06_R,train,Miami Grand Prix
+2024,2024_07_R,train,Emilia Romagna Grand Prix
+2024,2024_08_R,train,Monaco Grand Prix
+2024,2024_09_R,train,Canadian Grand Prix
+2024,2024_10_R,train,Spanish Grand Prix
+2024,2024_11_R,train,Austrian Grand Prix
+2024,2024_12_R,train,British Grand Prix
+2024,2024_13_R,train,Hungarian Grand Prix
+2024,2024_14_R,train,Belgian Grand Prix
+2024,2024_15_R,train,Dutch Grand Prix
+2024,2024_16_R,train,Italian Grand Prix
+2024,2024_17_R,test,Azerbaijan Grand Prix
+2024,2024_18_R,test,Singapore Grand Prix
+2024,2024_19_R,test,United States Grand Prix
+2024,2024_20_R,test,Mexico City Grand Prix
+2024,2024_22_R,test,Las Vegas Grand Prix
+2024,2024_23_R,test,Qatar Grand Prix
+2024,2024_24_R,test,Abu Dhabi Grand Prix
+2025,2025_01_R,train,Australian Grand Prix
+2025,2025_02_R,train,Chinese Grand Prix
+2025,2025_03_R,train,Japanese Grand Prix
+2025,2025_04_R,train,Bahrain Grand Prix
+2025,2025_05_R,train,Saudi Arabian Grand Prix
+2025,2025_06_R,train,Miami Grand Prix
+2025,2025_07_R,train,Emilia Romagna Grand Prix
+2025,2025_08_R,train,Monaco Grand Prix
+2025,2025_09_R,train,Spanish Grand Prix
+2025,2025_10_R,train,Canadian Grand Prix
+2025,2025_11_R,train,Austrian Grand Prix
+2025,2025_12_R,train,British Grand Prix
+2025,2025_13_R,train,Belgian Grand Prix
+2025,2025_14_R,train,Hungarian Grand Prix
+2025,2025_15_R,train,Dutch Grand Prix
+2025,2025_16_R,train,Italian Grand Prix
+2025,2025_17_R,test,Azerbaijan Grand Prix
+2025,2025_18_R,test,Singapore Grand Prix
+2025,2025_19_R,test,United States Grand Prix
+2025,2025_20_R,test,Mexico City Grand Prix
+2025,2025_21_R,test,São Paulo Grand Prix
+2025,2025_22_R,test,Las Vegas Grand Prix
+2025,2025_23_R,test,Qatar Grand Prix
+2025,2025_24_R,test,Abu Dhabi Grand Prix
+notebook,2021_01_R,train,Bahrain Grand Prix
+notebook,2021_02_R,train,Emilia Romagna Grand Prix
+notebook,2021_03_R,train,Portuguese Grand Prix
+notebook,2021_04_R,train,Spanish Grand Prix
+notebook,2021_05_R,train,Monaco Grand Prix
+notebook,2021_06_R,train,Azerbaijan Grand Prix
+notebook,2021_07_R,train,French Grand Prix
+notebook,2021_08_R,train,Styrian Grand Prix
+notebook,2021_09_R,train,Austrian Grand Prix
+notebook,2021_10_R,train,British Grand Prix
+notebook,2021_11_R,train,Hungarian Grand Prix
+notebook,2021_13_R,train,Dutch Grand Prix
+notebook,2021_14_R,train,Italian Grand Prix
+notebook,2021_15_R,train,Russian Grand Prix
+notebook,2021_17_R,train,United States Grand Prix
+notebook,2021_18_R,train,Mexico City Grand Prix
+notebook,2021_19_R,train,São Paulo Grand Prix
+notebook,2021_20_R,train,Qatar Grand Prix
+notebook,2021_21_R,train,Saudi Arabian Grand Prix
+notebook,2021_22_R,train,Abu Dhabi Grand Prix
+notebook,2022_01_R,train,Bahrain Grand Prix
+notebook,2022_02_R,train,Saudi Arabian Grand Prix
+notebook,2022_03_R,train,Australian Grand Prix
+notebook,2022_04_R,train,Emilia Romagna Grand Prix
+notebook,2022_05_R,train,Miami Grand Prix
+notebook,2022_06_R,train,Spanish Grand Prix
+notebook,2022_07_R,train,Monaco Grand Prix
+notebook,2022_08_R,train,Azerbaijan Grand Prix
+notebook,2022_09_R,train,Canadian Grand Prix
+notebook,2022_10_R,train,British Grand Prix
+notebook,2022_11_R,train,Austrian Grand Prix
+notebook,2022_12_R,train,French Grand Prix
+notebook,2022_13_R,train,Hungarian Grand Prix
+notebook,2022_14_R,train,Belgian Grand Prix
+notebook,2022_15_R,train,Dutch Grand Prix
+notebook,2022_16_R,train,Italian Grand Prix
+notebook,2022_17_R,train,Singapore Grand Prix
+notebook,2022_19_R,train,United States Grand Prix
+notebook,2022_20_R,train,Mexico City Grand Prix
+notebook,2022_21_R,train,São Paulo Grand Prix
+notebook,2022_22_R,train,Abu Dhabi Grand Prix
+notebook,2023_01_R,train,Bahrain Grand Prix
+notebook,2023_02_R,train,Saudi Arabian Grand Prix
+notebook,2023_03_R,train,Australian Grand Prix
+notebook,2023_04_R,train,Azerbaijan Grand Prix
+notebook,2023_05_R,train,Miami Grand Prix
+notebook,2023_06_R,train,Monaco Grand Prix
+notebook,2023_07_R,train,Spanish Grand Prix
+notebook,2023_08_R,train,Canadian Grand Prix
+notebook,2023_09_R,train,Austrian Grand Prix
+notebook,2023_10_R,train,British Grand Prix
+notebook,2023_11_R,train,Hungarian Grand Prix
+notebook,2023_12_R,train,Belgian Grand Prix
+notebook,2023_13_R,train,Dutch Grand Prix
+notebook,2023_14_R,train,Italian Grand Prix
+notebook,2023_15_R,train,Singapore Grand Prix
+notebook,2023_16_R,train,Japanese Grand Prix
+notebook,2023_17_R,train,Qatar Grand Prix
+notebook,2023_18_R,train,United States Grand Prix
+notebook,2023_19_R,train,Mexico City Grand Prix
+notebook,2023_20_R,train,São Paulo Grand Prix
+notebook,2023_21_R,train,Las Vegas Grand Prix
+notebook,2023_22_R,train,Abu Dhabi Grand Prix
+notebook,2024_01_R,train,Bahrain Grand Prix
+notebook,2024_02_R,train,Saudi Arabian Grand Prix
+notebook,2024_03_R,train,Australian Grand Prix
+notebook,2024_04_R,train,Japanese Grand Prix
+notebook,2024_05_R,train,Chinese Grand Prix
+notebook,2024_06_R,train,Miami Grand Prix
+notebook,2024_07_R,train,Emilia Romagna Grand Prix
+notebook,2024_08_R,train,Monaco Grand Prix
+notebook,2024_09_R,train,Canadian Grand Prix
+notebook,2024_10_R,train,Spanish Grand Prix
+notebook,2024_11_R,train,Austrian Grand Prix
+notebook,2024_12_R,train,British Grand Prix
+notebook,2024_13_R,train,Hungarian Grand Prix
+notebook,2024_14_R,train,Belgian Grand Prix
+notebook,2024_15_R,train,Dutch Grand Prix
+notebook,2024_16_R,train,Italian Grand Prix
+notebook,2024_17_R,train,Azerbaijan Grand Prix
+notebook,2024_18_R,train,Singapore Grand Prix
+notebook,2024_19_R,train,United States Grand Prix
+notebook,2024_20_R,train,Mexico City Grand Prix
+notebook,2024_22_R,train,Las Vegas Grand Prix
+notebook,2024_23_R,train,Qatar Grand Prix
+notebook,2024_24_R,train,Abu Dhabi Grand Prix
+notebook,2025_01_R,test,Australian Grand Prix
+notebook,2025_02_R,test,Chinese Grand Prix
+notebook,2025_03_R,test,Japanese Grand Prix
+notebook,2025_05_R,test,Saudi Arabian Grand Prix
+notebook,2025_06_R,test,Miami Grand Prix
+notebook,2025_07_R,test,Emilia Romagna Grand Prix
+notebook,2025_08_R,test,Monaco Grand Prix
+notebook,2025_09_R,test,Spanish Grand Prix
+notebook,2025_10_R,test,Canadian Grand Prix
+notebook,2025_11_R,test,Austrian Grand Prix
+notebook,2025_12_R,test,British Grand Prix
+notebook,2025_13_R,test,Belgian Grand Prix
+notebook,2025_14_R,test,Hungarian Grand Prix
+notebook,2025_15_R,test,Dutch Grand Prix
+notebook,2025_16_R,test,Italian Grand Prix
+notebook,2025_17_R,test,Azerbaijan Grand Prix
+notebook,2025_18_R,test,Singapore Grand Prix
+notebook,2025_19_R,test,United States Grand Prix
+notebook,2025_20_R,test,Mexico City Grand Prix
+notebook,2025_21_R,test,São Paulo Grand Prix
+notebook,2025_22_R,test,Las Vegas Grand Prix
+notebook,2025_23_R,test,Qatar Grand Prix
+notebook,2025_24_R,test,Abu Dhabi Grand Prix

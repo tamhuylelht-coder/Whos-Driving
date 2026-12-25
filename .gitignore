@@ -233,10 +233,11 @@ data/processed_ref
 data/clean/
 data/share_drive/
 
-# Local notes: share only project and data READMEs
+# Local notes: share only the project, data and dashboard READMEs
 *.md
 !/README.md
 !/data/README.md
+!/dashboard/README.md
 
 # Existing private workspace folders
 scripts/

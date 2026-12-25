@@ -1,6 +1,7 @@
 MIT License
 
-Copyright (c) 2026 tamhuylelht-coder
+Copyright (c) 2026 Le Huy Tam, Nguyen Hong Khanh, Nguyen The Minh Duc,
+Do Viet Phuong and Nguyen Trong Nhan (team maxVINstappen)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +20,34 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------
+
+WHAT THE MIT LICENSE ABOVE COVERS
+
+It covers the code of this repository, including the code of the dashboard.
+It does not cover the files below, which keep their own licenses.
+
+1. Race data and tables made from it: CC BY-NC-SA 4.0
+   https://creativecommons.org/licenses/by-nc-sa/4.0/
+   This includes dashboard/data/ (except photo_credits.csv, which only lists
+   credits) and dashboard/static/traces/.
+   Sources: OpenF1, Jolpica, FastF1 and TracingInsights.
+   Changes: cleaned, combined and summarised by the team.
+
+2. Driver photos in dashboard/static/drivers/: one free license per photo
+   (CC0, CC BY, CC BY-SA or the UK Open Government Licence 3).
+   dashboard/data/photo_credits.csv names the photographer, license, source and
+   changes of each photo. Our cropped copies stay under the same license.
+
+3. Car drawing in dashboard/frontend/images/car.svg: CC BY 4.0
+   https://creativecommons.org/licenses/by/4.0/
+   Drawn from the 3D model "F1 Car" by Carlos.Maciel:
+   https://sketchfab.com/3d-models/f1-car-6497a2d5db654120b94a6dfaeddf3b2b
+   Changes: turned into a flat side view, without logos.
+
+4. Screenshots of other websites in notebooks/figures/sources/: they belong to
+   the owners of those websites.
+
+This is an unofficial student project. It is not connected to Formula 1, the FIA
+or any team.

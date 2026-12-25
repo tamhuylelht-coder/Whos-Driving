@@ -1,0 +1,4 @@
+comparison,difference,low,high
+Grid + team pace + style vs Grid only,-0.076,-0.267,0.15
+Grid + team pace + style vs Grid + team pace,-0.139,-0.361,0.064
+Grid + team pace vs Grid only,0.063,-0.154,0.311
