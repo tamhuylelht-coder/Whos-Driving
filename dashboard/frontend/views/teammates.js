@@ -13,7 +13,7 @@ function measurePairs(app) {
 function teammates(app, view) {
   const { q1, drivers } = app.data, top = heading(app, view, "Do teammates drive differently in the same car?"), habitBox = make("div", { class: "switch", role: "group", "aria-label": "Driving habit" }, top.tools);
   make("button", { type: "button", class: "plain" }, top.tools, "How is this measured?").onclick = () => app.measure();
-  const grid = make("div", { class: "grid" }, view), panels = [pairsPanel(app, grid), matesPanel(app, grid), racesPanel(app, grid), turnPanel(app, grid)], invite = make("section", { class: "panel invite", "aria-label": "Choose a driver" }, grid);
+  const grid = make("div", { class: "grid" }, view), stable = [pairsPanel(app, grid), stablePanel(app, grid)], panels = [matesPanel(app, grid), racesPanel(app, grid), turnPanel(app, grid)], invite = make("section", { class: "panel invite", "aria-label": "Choose a driver" }, grid);
   make("h3", {}, invite, "Choose a driver to see every teammate, race and turn");
   const faces = make("div", { class: "faces" }, invite);
   for (const id of [...new Set(q1.pairs.flatMap(p => [p.a, p.b]))].sort((a, b) => drivers[a].name.localeCompare(drivers[b].name))) {
@@ -48,11 +48,46 @@ function teammates(app, view) {
     choices(habitBox, q1.habits.map((t, h) => [h, t[0]]), app.state.habit, h => app.set({ habit: h }));
     top.answer(...answer());
     const chosen = Boolean(app.state.driver);
-    panels.slice(1).forEach(p => { p.box.hidden = !chosen; });
+    panels.forEach(p => { p.box.hidden = !chosen; });
     invite.hidden = chosen;
     for (const b of faces.children) b.setAttribute("aria-disabled", !app.filters.matching({ driver: b.dataset.driver, mate: "" }).length);
-    panels.slice(0, chosen ? 4 : 1).forEach(p => p.update());
+    [...stable, ...(chosen ? panels : [])].forEach(p => p.update());
   } };
+}
+
+const missingWords = q1 => `In ${percent(q1.missing[0])} of all turns driven the braking point could not be read, and in ${percent(q1.missing[2])} the throttle. These 2 habits rest on fewer turns.`;
+
+// Does a driver keep the same habits? The odd races of every driver against the even ones, with the car taken out.
+function stablePanel(app, view) {
+  const { q1, drivers } = app.data, n = q1.stable[0].drivers.length, order = q1.stable.map((s, k) => [s.without_car, q1.habits[k][0]]).sort((a, b) => b[0] - a[0]);
+  return panel(app, view, { id: "stable", title: "Does a driver keep the same style?", tall: 392, everyone: true, draw(body, scope) {
+    const redraw = chart(wideBox(body), (svg, w, h) => {
+      const between = 30, wide = (w - 3 * between) / 4, top = 34, bottom = h - 46;
+      q1.stable.forEach((s, k) => {
+        const from = k * (wide + between), left = from + 34, digits = k === 3 ? 1 : 0, reach = 1.08 * Math.max(...s.drivers.flatMap(d => [Math.abs(d[1]), Math.abs(d[2])])), x = scale(-reach, reach, left, from + wide), y = scale(reach, -reach, top, bottom), colour = app.colour();
+        make("text", { x: from, y: 14, class: "ink" }, svg, k === 3 ? "Gear" : `${q1.habits[k][0]}, ${HABIT_UNITS[k]}`);
+        make("text", { x: from + wide, y: 14, "text-anchor": "end", class: "strong" }, svg, s.without_car.toFixed(2));
+        make("rect", { x: left, y: top, width: from + wide - left, height: bottom - top, class: "band", rx: 4 }, svg);
+        for (const v of ticks(-reach, reach, 3)) {
+          const text = v ? signed(v, digits) : "0";
+          make("line", { x1: x(v), x2: x(v), y1: top, y2: bottom, class: "axis" }, svg); make("line", { x1: left, x2: from + wide, y1: y(v), y2: y(v), class: "axis" }, svg);
+          make("text", { x: x(v), y: bottom + 17, "text-anchor": "middle" }, svg, text); make("text", { x: left - 6, y: y(v) + 4.5, "text-anchor": "end" }, svg, text);
+        }
+        make("line", { x1: x(-reach), y1: y(-reach), x2: x(reach), y2: y(reach), stroke: GREY, "stroke-width": 1.5, "stroke-dasharray": "4 5" }, svg);
+        [...s.drivers].sort((a, b) => (a[0] === app.state.driver) - (b[0] === app.state.driver)).forEach(([id, odd, even]) => {
+          const own = id === app.state.driver, dot = make("circle", { cx: x(odd), cy: y(even), r: own ? 6.5 : 4.5, fill: own ? colour : INK, "fill-opacity": own ? 1 : app.state.driver ? .3 : .75, stroke: PANEL, "stroke-width": 1 }, svg);
+          hint(app, dot, `${drivers[id].name}\nOdd races ${signed(odd, q1.habits[k][4])} ${HABIT_UNITS[k]}, even races ${signed(even, q1.habits[k][4])} ${HABIT_UNITS[k]}`);
+        });
+        make("text", { x: (left + from + wide) / 2, y: h - 6, "text-anchor": "middle" }, svg, "Odd races →");
+        make("text", { x: from, y: top - 5 }, svg, "Even ↑");
+      });
+    });
+    return () => { scope(`${order[0][1]} comes back most clearly in other races (correlation ${order[0][0].toFixed(2)}), ${order.at(-1)[1].toLowerCase()} least (${order.at(-1)[0].toFixed(2)}).\n1 dot is 1 driver, measured from the average of both [[teammates]]. On the dashed line, odd and even races agree.\n${count(n, "driver")}, 2021 to 2025.`); redraw(); };
+  },
+  table: () => ({ columns: ["habit", "unit", "driver", "odd races", "even races"], rows: q1.stable.flatMap((s, k) => s.drivers.map(([id, odd, even]) => [q1.habits[k][0], HABIT_UNITS[k], drivers[id].name, odd, even])) }),
+  method: () => ({ idea: "A style belongs to the driver only if it comes back in other races. So we split every driver's races in 2 halves and compare them.",
+    table: [["Correlation of the halves", "Car left in", "Car taken out"], ...q1.stable.map((s, k) => [q1.habits[k][0], s.with_car.toFixed(2), s.without_car.toFixed(2)])],
+    limits: ["With the car left in, the halves also agree because the car stays alike. So the chart takes it out, by subtracting the average of the two teammates.", "Teammates mirror each other: one is ahead by what the other is behind. So there are fewer independent drivers than dots.", missingWords(q1), "Only drivers with at least 8 races. The track and season filters do not change this chart."] }) });
 }
 
 function pairsPanel(app, view) {
@@ -104,7 +139,7 @@ function pairsPanel(app, view) {
     const { driver, mate, habit } = app.state, [, , , , digits] = q1.habits[habit], unit = HABIT_UNITS[habit], all = shown().filter(r => r.g.low != null);
     // the pair that is chosen, or the clear one with the most races
     const r = all.find(r => driver && mate && [r.first, r.second].includes(driver) && [r.first, r.second].includes(mate)) ?? all.filter(r => r.g.clear && (!driver || [r.first, r.second].includes(driver))).sort((a, b) => b.n - a.n)[0] ?? all.sort((a, b) => b.n - a.n)[0];
-    const limits = ["Teammates can choose different [[setups|setup]], so a gap is not only driving style.", "A gap is clear if its interval leaves out 0 and most races agree. By luck, about 5 in 100 would pass.", "[[2026 cars|new cars]] are a separate group."];
+    const limits = ["Teammates can choose different [[setups|setup]], so a gap is not only driving style.", "A gap is clear if its interval leaves out 0 and most races agree. By luck, about 5 in 100 would pass.", "[[2026 cars|new cars]] are a separate group.", missingWords(q1)];
     const idea = "Two [[teammates]] drive cars of the same design. A gap between them that lasts over many races points to the driver.";
     if (!r) return { idea, limits: ["An interval needs at least 5 races. This selection has fewer for every pair.", ...limits] };
     const flip = r.first === r.p.a ? 1 : -1, list = r.p.races.filter(x => app.keep(x[0]) && x[habit + 1] != null), values = list.map(x => flip * x[habit + 1]), typical = values.map((v, i) => [Math.abs(v - r.g.mean), i]).sort((a, b) => a[0] - b[0])[0][1], names = [drivers[r.first].name, drivers[r.second].name];
@@ -176,7 +211,8 @@ function racesPanel(app, view) {
       const x = s => few ? left + (all.findIndex(r => r.session === s) + .5) * (w - left) / all.length : left + (seasons.indexOf(races[s].season) + (parseInt(s.slice(5, 7)) - .5) / ROUNDS) * wide;
       const reach = 1.1 * Math.max(...all.map(r => Math.abs(r.v)), .01), y = scale(reach, -reach, 24, bottom - 24);   // room for the 2 direction labels
       yAxis(svg, y, ticks(-reach, reach, 4), left, w, (v, d) => signed(v, d));
-      if (few) all.forEach(r => make("text", { x: x(r.session), y: h - 23, "text-anchor": "middle" }, svg, app.state.track || all.length > 6 ? races[r.session].season : app.raceName(r.session)));
+      const named = !app.state.track && all.every(r => app.raceName(r.session).length * 7.5 < (w - left) / all.length);
+      if (few) all.forEach(r => make("text", { x: x(r.session), y: h - 23, "text-anchor": "middle" }, svg, named ? app.raceName(r.session) : races[r.session].season));
       else seasons.forEach((season, i) => {
         if (i) make("line", { x1: left + i * wide, x2: left + i * wide, y1: 6, y2: bottom, class: "axis" }, svg);
         make("text", { x: left + (i + .5) * wide, y: h - 23, "text-anchor": "middle" }, svg, season);

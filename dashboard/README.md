@@ -15,11 +15,11 @@ Our results are spread over 4 notebooks and need the private dataset to run. We 
 | View | Question | Main charts |
 |---|---|---|
 | Overview | All 4 | One number and one small chart per question |
-| Q1 Teammates | Do teammates drive differently in the same car? | All 42 pairs, one table of a driver against each teammate, every race of a driver, the speed of both drivers through any turn of the track map |
-| Q2 Identify | Can a model name the driver from one lap? | How often each driver is recognised, how the model gets from a lap to a name, the most common mix-ups |
+| Q1 Teammates | Do teammates drive differently in the same car? | All 42 pairs, whether a driver keeps the same style in other races, one table of a driver against each teammate, every race of a driver, the speed of both drivers through any turn of the track map |
+| Q2 Identify | Can a model name the driver from one lap? | How often each driver is recognised, how each of 5 models gets from a lap to a name, the most common mix-ups, right names and first 3 names per model |
 | Q2b Same season | Is the driver easier to name within one season? | One picture of the experiment and its result, who is easier to name now, the same test in 3 seasons, other methods, which numbers give a driver away |
-| Q3 Predict | Does driving style help predict the winner? | Every race for 3 methods, a starting grid where cars can be moved |
-| Q4 Radio | Do radio calls change how they drive? Does a stressed voice come before mistakes? | Every call with its lap time change, mistakes after calm and stressed messages |
+| Q3 Predict | Does driving style help predict the winner? | Every race for 3 methods, a starting grid where cars can be moved, the same model with styles mixed up between drivers, where cars finish by starting place |
+| Q4 Radio | Do radio calls change how they drive? Does a stressed voice come before mistakes? | Every call with its lap time change, mistakes after calm and stressed messages, how the voice reacts to frustrated words |
 
 - **Method** opens under a chart, so the chart stays in view. It has the idea, the calculation with the real numbers of the current selection, and the limits. **Data** shows the numbers as a table with a CSV download
 - **New to F1?** explains the 15 racing words the page uses. A word with dots under it shows its meaning in place

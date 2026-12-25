@@ -1,0 +1,31 @@
+section,order,measure,p,p_holm,p_bh
+4.3 against random laps,push,lap_time_s,0.0001999600079984003,0.005998800239952009,0.005998800239952009
+4.3 against random laps,push,full_throttle_pct,0.005198960207958408,0.14037192561487702,0.038992201559688064
+4.3 against random laps,push,coast_pct,0.1863627274545091,1.0,0.6301897515233795
+4.3 against random laps,push,top_speed_kph,0.0033993201359728054,0.09858028394321136,0.038992201559688064
+4.3 against random laps,attack,lap_time_s,0.3007398520295941,1.0,0.6301897515233795
+4.3 against random laps,attack,full_throttle_pct,0.9212157568486303,1.0,0.9823590768991168
+4.3 against random laps,attack,coast_pct,0.8278344331133773,1.0,0.9551935766692815
+4.3 against random laps,attack,top_speed_kph,0.6894621075784843,1.0,0.8855078908486783
+4.3 against random laps,save_tyres,lap_time_s,0.3463307338532294,1.0,0.6301897515233795
+4.3 against random laps,save_tyres,full_throttle_pct,0.36372725454909016,1.0,0.6301897515233795
+4.3 against random laps,save_tyres,coast_pct,0.9128174365126974,1.0,0.9823590768991168
+4.3 against random laps,save_tyres,top_speed_kph,0.004999000199960008,0.1399720055988802,0.038992201559688064
+4.3 against random laps,save_car,lap_time_s,0.9654069186162767,1.0,0.9823590768991168
+4.3 against random laps,save_car,full_throttle_pct,0.2969406118776245,1.0,0.6301897515233795
+4.3 against random laps,save_car,coast_pct,0.5178964207158568,1.0,0.7768446310737853
+4.3 against random laps,save_car,top_speed_kph,0.01859628074385123,0.483503299340132,0.11157768446310738
+4.3 against random laps,keep_pushing,lap_time_s,0.39912017596480703,1.0,0.6301897515233795
+4.3 against random laps,keep_pushing,full_throttle_pct,0.32833433313337335,1.0,0.6301897515233795
+4.3 against random laps,keep_pushing,coast_pct,0.3095380923815237,1.0,0.6301897515233795
+4.3 against random laps,keep_pushing,top_speed_kph,0.3815236952609478,1.0,0.6301897515233795
+4.5 allowing for the change before,save_car,lap_time_s,0.3143133490986054,1.0,0.6301897515233795
+4.5 allowing for the change before,attack,lap_time_s,0.3378683703271309,1.0,0.6301897515233795
+4.5 allowing for the change before,keep_pushing,lap_time_s,0.7181004948873936,1.0,0.8855078908486783
+4.5 allowing for the change before,push,lap_time_s,0.12442766907964686,1.0,0.60720330624352
+4.5 allowing for the change before,save_tyres,lap_time_s,0.7379232423738986,1.0,0.8855078908486783
+4.5 allowing for the change before,save_car,full_throttle_pct,0.6807189184323734,1.0,0.8855078908486783
+4.5 allowing for the change before,attack,full_throttle_pct,0.9823590768991168,1.0,0.9823590768991168
+4.5 allowing for the change before,keep_pushing,full_throttle_pct,0.39565499728031694,1.0,0.6301897515233795
+4.5 allowing for the change before,push,full_throttle_pct,0.14168077145682134,1.0,0.60720330624352
+4.5 allowing for the change before,save_tyres,full_throttle_pct,0.5754339321004964,1.0,0.8220484744292806

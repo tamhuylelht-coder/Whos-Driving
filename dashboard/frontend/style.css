@@ -70,7 +70,7 @@ h1 { font: 700 27px/1 var(--narrow); letter-spacing: -.005em; }
 .views { max-width: 1656px; padding: 26px 36px 56px; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px 32px; margin-bottom: 22px; }
 .head > div:first-child { flex: 1 1 460px; } .head h2, .second { font: 600 30px/1.12 var(--narrow); text-wrap: balance; }
-.answer { margin-top: 8px; font-size: 19px; line-height: 1.35; font-weight: 500; max-width: 70ch; text-wrap: pretty; min-height: 26px; } .answer-more { margin-top: 3px; color: var(--quiet); font-size: 15px; max-width: 86ch; text-wrap: pretty; min-height: 22px; }
+.answer { margin-top: 8px; font-size: 19px; line-height: 1.35; font-weight: 500; max-width: 70ch; text-wrap: balance; min-height: 26px; } .answer-more { margin-top: 3px; color: var(--quiet); font-size: 15px; max-width: 86ch; text-wrap: pretty; min-height: 22px; }
 .sentence { display: block; }
 .term { display: inline; padding: 0; border: 0; border-bottom: 1.5px dotted var(--explain); background: none; line-height: 1.15; cursor: help; } .term:hover { color: var(--explain); }
 .tools { display: flex; align-items: center; gap: 18px; } .tools:empty { display: none; } .tools .quiet { color: var(--quiet); font-size: 14px; margin-right: -6px; }
@@ -174,7 +174,7 @@ dialog { width: min(760px, 92vw); max-height: 88vh; overflow: auto; padding: 20p
   .mates { grid-template-columns: 1fr 1fr; } .mates .corner, .mates .habit { display: none; } .who-row { grid-column: 1 / -1; margin-top: 10px; } .habit-name { display: block !important; }
   .seasons { grid-template-columns: repeat(4, 1fr); } .front > header { flex-wrap: wrap; gap: 6px 16px; } .front { height: auto; min-height: var(--tall); } .body > .plot { height: 260px; flex: none; } #split-result .plot { height: 312px; } #stress, #check { grid-column: 1 / -1; } .body.data .scroll { max-height: 360px; }
   .wide-plot { overflow-x: auto; overflow-y: hidden; } .inner { min-width: 760px; } .two .plot, .side-plot .plot { height: 280px; flex: none; } .steps { display: grid; grid-template: none / minmax(0, 1fr); row-gap: 26px; } .step { display: flex; flex-direction: column; gap: 8px; } .step .plot { height: 200px; flex: none; }
-  .tools { flex-wrap: wrap; } .switch button { padding: 0 10px; } .stage { height: 300px; flex: none; margin-left: 38px; }
+  .tools { flex-wrap: wrap; } .switch button { padding: 0 10px; } .switch.models { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: auto; } .models button { height: 38px; } .models button:nth-child(odd) { border-left: 0; } .models button:last-child:nth-child(odd) { grid-column: 1 / -1; } .models button:nth-child(n+3) { border-top: 1px solid var(--edge); } .stage { height: 300px; flex: none; margin-left: 38px; }
   .lane .code { writing-mode: vertical-rl; font-size: 12.5px; height: 32px; } .lane .top-car { width: 14px; } .odds { font-size: 10.5px; letter-spacing: -.03em; } .best .odds { font-size: 18px; } .tiny .odds { visibility: hidden; } .won { font-size: 11px; padding: 0 3px; } .places span { font-size: 10.5px; }
   .call { height: 78px; flex: none; grid-template-columns: 104px minmax(0, 1fr); } .calls-axis { margin-left: 128px; } .call .asks { font-size: 12px; } .measure-foot { flex-wrap: wrap; gap: 12px; }
 }

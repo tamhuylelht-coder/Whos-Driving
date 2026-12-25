@@ -1,7 +1,7 @@
 """The folders used by the build scripts.
 
 The scripts read the project this dashboard is in. To read another copy, such as a clean run of all notebooks, name it:
-    python -X utf8 dashboard/backend/build_data.py --project ../F1_rerun
+    python -X utf8 dashboard/backend/build_data.py --project ../another_copy
 They write to this dashboard only.
 """
 

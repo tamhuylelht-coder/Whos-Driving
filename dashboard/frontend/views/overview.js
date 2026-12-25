@@ -55,7 +55,7 @@ function overview(app, view) {
     card("predict", "Q3", "Does driving style help predict the winner?", () => {
       const kept = seasonOf(app), n = kept.length, won = name => kept.reduce((sum, s) => sum + q3.picks[name][s], 0);
       if (!n) return app.state.track && !app.state.seasons.length ? `No race here in ${TESTED_YEAR}, the tested year` : none("predict");
-      return { big: `${won("With style")} of ${n}`, unit: "winners named with style", text: `${won("Without style")} without style. Season: ${[...new Set(kept.map(s => races[s].season))].join(", ")}.\nAlways picking the first car on the grid: ${won("Pole")}.`,
+      return { big: `${won("With style")} of ${n}`, unit: `${n === 1 ? "winner" : "winners"} named with style`, text: `${won("Without style")} without style. Season: ${[...new Set(kept.map(s => races[s].season))].join(", ")}.\nAlways picking the first car on the grid: ${won("Pole")}.`,
         paint(svg, w, h) {
           const left = Math.min(118, w * .3), step = (w - left) / n, r = Math.min(7, step * .38), row = Math.min(40, h / 3);
           Object.entries(PICKS).forEach(([key, name], i) => {
@@ -89,10 +89,11 @@ function overview(app, view) {
 
 // Bars with a name in front and the share behind
 function barRows(svg, w, h, bars, write = v => percent(v), left = Math.min(150, Math.max(138, w * .36))) {
-  const top = Math.max(...bars.map(b => b[1])), row = Math.min(34, h / bars.length), x = scale(0, top, 0, w - left - 56);
-  bars.forEach(([name, share, colour], i) => {
+  const row = Math.min(34, h / bars.length), names = bars.map(([name], i) => make("text", { x: 0, y: (i + .5) * row + 4.5 }, svg, name));
+  left = Math.max(left, ...names.map(name => name.getComputedTextLength() + 10));       // a long name moves all bars to the right
+  const top = Math.max(...bars.map(b => b[1])), x = scale(0, top, 0, w - left - 56);
+  bars.forEach(([, share, colour], i) => {
     const y = (i + .5) * row;
-    make("text", { x: 0, y: y + 4.5 }, svg, name);
     make("rect", { x: left, y: y - 5, width: Math.max(2, x(share)), height: 10, rx: 2, fill: colour }, svg);
     make("text", { x: left + x(share) + 9, y: y + 4.5, class: "strong" }, svg, write(share));
   });

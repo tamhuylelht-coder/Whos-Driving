@@ -94,7 +94,11 @@ def teammates():
                     "races": [[r.session_id, *(None if pd.isna(getattr(r, h)) else round(getattr(r, h), 3) for h in HABITS)]
                               for r in mine.itertuples()]})
     out.sort(key=lambda p: (-len(p["races"]), p["a"]))
-    return {"habits": [list(h) for h in HABITS.values()], "pairs": out}
+    halves, missing = table("q1_stable.csv"), table("q1_missing.csv").set_index("habit").missing
+    agree = {key: float(t.odd.corr(t.even)) for key, t in halves.groupby(["car", "habit"])}
+    stable = [{"with_car": agree["in", h], "without_car": agree["out", h],
+               "drivers": halves.loc[halves.car.eq("out") & halves.habit.eq(h), ["driver_id", "odd", "even"]].values.tolist()} for h in HABITS]
+    return {"habits": [list(h) for h in HABITS.values()], "pairs": out, "stable": stable, "missing": [missing[h.removesuffix("_rel")] for h in HABITS]}
 
 
 def named_laps():
@@ -108,12 +112,13 @@ def named_laps():
 
 
 def identification():
-    """The results of Q2, and one lap that shows how both models work."""
-    q2, methods = read_json("q2.json"), table("q2_methods.csv").set_index("method").accuracy
-    return {"chance": methods["Random guess"], "candidates": round(q2["candidates"]), "test_laps": q2["test_laps"], "clean_laps": q2["clean_laps"], "names": q2["names"],
+    """The results of Q2, and one lap that shows how the models work."""
+    q2, methods = read_json("q2.json"), table("q2_methods.csv").set_index("method")
+    score = lambda label, method, ours=True: [label, methods.accuracy[method], ours, methods.top3[method]]
+    return {"chance": methods.accuracy["Random guess"], "candidates": round(q2["candidates"]), "test_laps": q2["test_laps"], "clean_laps": q2["clean_laps"], "names": q2["names"],
             "named": named_laps(), "example": read_json("q2_example.json"),
-            "methods": [["CNN", methods["1D CNN"], True], *([name, methods[name], True] for name in ("Logistic regression", "Random forest", "Closest profile", "XGBoost")),
-                        ["CNN, mixed names", methods["1D CNN (shuffled)"], False], ["Guessing", methods["Random guess"], False]]}
+            "methods": [score("CNN", "1D CNN"), *(score(name, name) for name in ("Logistic regression", "Random forest", "Closest profile", "XGBoost")),
+                        score("CNN, mixed names", "1D CNN (shuffled)", False), score("Guessing", "Random guess", False)]}
 
 
 def one_season():
@@ -136,29 +141,33 @@ OLD_NAMES = {(2022, "sauber"): "Alfa Romeo", (2023, "sauber"): "Alfa Romeo", (20
 
 
 def race_picks():
-    """For each method, whether its pick won each race."""
+    """For each method, the place it gave to the winner of each race. 1 means that it named the winner."""
     rows = table("q3_races.csv")
     scores = {"Pole": -rows.grid, "Without style": rows[f"chance_{MODELS[1]}"], "With style": rows[f"chance_{MODELS[2]}"]}
-    return {name: rows.loc[score.groupby(rows.session_id).idxmax()].set_index("session_id").win for name, score in scores.items()}
+    places = {name: score.groupby(rows.session_id).rank(ascending=False, method="first").astype(int) for name, score in scores.items()}
+    return {name: place[rows.win.eq(1)].set_axis(rows.session_id[rows.win.eq(1)]) for name, place in places.items()}
 
 
 def prediction():
     """The tested result is 2025, as in the notebook. Every other year uses a model trained on the years before it."""
     rows, models, picks = table("q3_races.csv"), read_json("q3_model.json"), race_picks()
-    habits = table("q3_habits.csv").set_index("inputs").won
+    alone = table("q3_habits.csv").set_index("inputs")
+    habits = alone.won
     colours, inputs = table("teams.csv").set_index("team_name").colour, models["2025"]["models"][MODELS[2]]["inputs"]
     return {"models": models, "names": MODELS, "inputs": inputs,
             "test": table("q3_test.csv").set_index("comparison").to_dict("index")[f"{MODELS[2]} vs {MODELS[1]}"],
             "alone": {"speed": int(habits["+ minimum speed only"]), "others": int(habits["+ the other three habits"])},
-            "picks": {k: v.astype(int).to_dict() for k, v in picks.items()},
+            "picks": {k: v.eq(1).astype(int).to_dict() for k, v in picks.items()}, "top3": {k: v.le(3).astype(int).to_dict() for k, v in picks.items()},
+            "error": {"without": alone.log_loss["Grid + team pace"], "real": alone.log_loss["+ all four habits"], "mixed": table("q3_shuffled.csv").log_loss.tolist()},
+            "finish": {**read_json("q3_grid.json"), "places": table("q3_grid.csv").values.tolist()},
             "teams": {s: {k: readable(colours[OLD_NAMES.get((s, k), v)]) for k, v in TEAM_OF.items()} for s in sorted(rows.season.unique().tolist())},
             "races": {s: r[["driver_id", "team", "win", *inputs]].to_dict("records") for s, r in rows.groupby("session_id")}}
 
 
 def radio():
     effects, recovery = table("q4_effects.csv").set_index("order"), table("q4_recovery.csv").set_index("order")
-    calls, profiles = table("q4_calls.csv"), table("q4_profiles.csv")
-    return {"laps": profiles.lap.tolist(),
+    calls, profiles, tests = table("q4_calls.csv"), table("q4_profiles.csv"), table("q4_tests.csv")
+    return {"tests": len(tests), "survive": tests.loc[tests.p_holm.lt(.05), ["order", "measure", "p_holm"]].values.tolist(), "laps": profiles.lap.tolist(),
             "calls": [{"id": k, "name": name, "tested": effects.loc[k, ["effect", "low", "high"]].tolist(),
                        "recovery": recovery.loc[k, ["effect", "low", "high"]].tolist(),
                        "profile": profiles[k].round(3).tolist(),
@@ -169,7 +178,7 @@ def radio():
 def voice():
     """Mistakes are counted per race, never per driver: the stress score may not capture stress well."""
     roles, battle = table("q4_voice_roles.csv").set_index("role").pieces, table("q4_battle.csv")
-    return {"roles": {k: int(roles[k]) for k in ("engineer", "driver", "unsure")}, "battle": battle.to_dict("records"),
+    return {"roles": {k: int(roles[k]) for k in ("engineer", "driver", "unsure")}, "battle": battle.to_dict("records"), "words": table("q4_frustrated.csv").to_dict("records"),
             "each": table("q4_voice_races.csv")[["session_id", "third", "clips", "mistakes"]].values.tolist()}
 
 

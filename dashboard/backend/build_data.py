@@ -5,14 +5,13 @@ Usage, from the project root with the analysis environment (after the numbered n
 
 The model results come from the team's own notebooks. Each one runs in memory up to the
 cell that holds the result, then the result is saved from its variables. The notebooks,
-their figures and data/processed are not changed by this script, apart from q2_split.csv
-and q3_features.csv, which the notebooks write themselves with the same content.
+their figures and data/processed are not changed by this script, apart from eda_seasons.csv,
+q2_split.csv and q3_features.csv, which the notebooks write themselves with the same content.
 
 Output: dashboard/data (tables) and dashboard/static/traces (corner speeds, 1 file per race)
 """
 
 import json
-import tempfile
 from concurrent.futures import ProcessPoolExecutor
 
 import nbformat
@@ -28,6 +27,8 @@ from src import q2_cnn                                   # the team's CNN script
 NETWORK = CACHE / "q2_cnn_weights"                       # the shared network, downloaded by the Q2 notebook
 
 # Notebook paths, in one place because the numbering may change
+EDA_NOTEBOOK = next((ROOT / "notebooks").glob("*_eda.ipynb"))
+Q1_NOTEBOOK = next((ROOT / "notebooks").glob("*_Q1_teammates.ipynb"))
 Q2_NOTEBOOK = next((ROOT / "notebooks").glob("*_Q2_identification.ipynb"))   # the numbers in front have changed before
 Q3_NOTEBOOK = next((ROOT / "notebooks").glob("*_Q3_race_winner.ipynb"))
 Q4_NOTEBOOK = next((ROOT / "notebooks").glob("*_Q4_radio.ipynb"))
@@ -40,22 +41,58 @@ MIN_SAMPLES = 5        # readings needed for a point
 
 # ---------------------------------------------------------------- code added to the notebooks
 
+SAVE_GRID = """
+# section 9: where the cars that finish end up, by the place they started from
+finish.rename("finish").to_frame().assign(cars=classified.groupby("grid").size()).to_csv(OUT / "q3_grid.csv")
+json.dump({"rho": float(rho), "pole_win": float(pole_win) / 100, "races": len(pole), "first": int(starters.season.min()), "last": int(starters.season.max())}, open(OUT / "q3_grid.json", "w"))
+"""
+
+SAVE_MISSING = """
+style[HABITS].isna().mean().rename("missing").rename_axis("habit").to_csv(OUT / "q1_missing.csv")      # section 2.4
+"""
+
+SAVE_STABLE = """
+# sections 7.2 and 7.3: every driver's average over the odd and over the even races, as in stability()
+kept = []
+for car, t in [("in", race_level), ("out", race_level_no_car)]:
+    t = t[t["era"] == "2021-2025"].sort_values(["driver_id", "session_id"]).copy()
+    t["half"] = t.groupby("driver_id").cumcount() % 2
+    t = t[t.groupby("driver_id")["session_id"].transform("nunique") >= MIN_RACES_PER_DRIVER]
+    halves = t.groupby(["driver_id", "half"])[REL].mean().unstack("half")
+    for h in REL:
+        kept.append(halves[h].dropna().set_axis(["odd", "even"], axis=1).reset_index().assign(car=car, habit=h))
+    asked = stability({"in": race_level, "out": race_level_no_car}[car]).set_index("habit").correlation
+    assert all(round(k.odd.corr(k.even), 2) == asked[k.habit.iloc[0]] for k in kept[-4:])
+pd.concat(kept)[["car", "habit", "driver_id", "odd", "even"]].to_csv(OUT / "q1_stable.csv", index=False)
+"""
+
 SAVE_Q2 = f"""
-# which name the CNN and the closest profile gave, per race and driver, on the laps that every method can score (section 8.1)
+# which name each model gave, per race and driver, on the laps that every method can score (section 8.1)
 cnn = pd.read_csv(processed / "q2_cnn" / "predictions.csv")
 reported = json.loads((root / "data" / "cache" / "q2_cnn_weights" / "expected.json").read_text(encoding="utf-8"))
 assert hashlib.sha256("\\n".join(cnn["pred"]).encode()).hexdigest() == reported["named_drivers_sha256"], "run section 8 of the Q2 notebook again"
-both = pd.concat([cnn.assign(method="cnn"), result_closest.merge(cnn[LAP_KEY], on=LAP_KEY, validate="one_to_one").assign(method="profile")])
+same = cnn[LAP_KEY]
+models = {{"cnn": cnn, **{{method: result.merge(same, on=LAP_KEY, validate="one_to_one")
+                         for method, result in [("logistic", result_logit), ("forest", result_forest), ("xgboost", result_xgb), ("profile", result_closest)]}}}}
+assert all(len(laps) == len(same) for laps in models.values())
 for method, name in [("cnn", "CNN"), ("profile", "Closest profile")]:
-    mine = both[both["method"].eq(method)]
-    assert len(mine) == reported["laps"][name] and mine["rank"].eq(1).sum() == reported["correct"][name], name
-both.groupby(["method", "session_id", "driver_id", "pred"]).size().rename("laps").reset_index().to_csv(OUT / "q2_named.csv", index=False)
+    assert len(same) == reported["laps"][name] and models[method]["rank"].eq(1).sum() == reported["correct"][name], name
+pd.concat([laps.assign(method=method) for method, laps in models.items()]).groupby(["method", "session_id", "driver_id", "pred"]).size().rename("laps").reset_index().to_csv(OUT / "q2_named.csv", index=False)
 json.dump({{"test_laps": len(cnn), "clean_laps": n_before, "candidates": float(cnn["n_candidates"].mean()),
            "names": cnn.groupby("session_id")["n_candidates"].first().astype(int).to_dict()}}, open(OUT / "q2.json", "w"))
 assert cnn.groupby("session_id")["n_candidates"].nunique().eq(1).all()
 
-# the lap that explains both methods: drawn at random from the laps that both name correctly
-right = cnn[cnn["rank"].eq(1)].merge(result_closest.loc[result_closest["rank"].eq(1), LAP_KEY], on=LAP_KEY)
+# every method on the same laps, so that their scores can be compared
+scores = pd.read_csv(processed / "q2_cnn_comparison.csv")[["method", "accuracy", "top3", "test_laps"]]
+for method, name in [("logistic", "Logistic regression"), ("forest", "Random forest")]:
+    scores.loc[len(scores)] = [name, models[method]["rank"].eq(1).mean(), models[method]["rank"].le(3).mean(), len(same)]
+assert scores["test_laps"].eq(len(same)).all()
+scores.to_csv(OUT / "q2_methods.csv", index=False)
+
+# the lap that explains the models: drawn at random from the laps that all of them name correctly
+right = cnn[cnn["rank"].eq(1)]
+for laps in models.values():
+    right = right.merge(laps.loc[laps["rank"].eq(1), LAP_KEY], on=LAP_KEY)
 example = right.sample(1, random_state={SEED}).iloc[0]
 layout = example["layout"]
 lap = test_corners[(test_corners[LAP_KEY] == example[LAP_KEY]).all(axis=1)].set_index("corner")[REL]
@@ -65,22 +102,40 @@ lap, profile = lap.reindex(turns), {{d: t.droplevel("driver_id").reindex(turns) 
 distance = pd.Series({{d: (((lap - t) / usual) ** 2).stack().mean() for d, t in profile.items()}}).dropna().sort_values()    # section 3.2
 frame, ranked = closest_ranking(layout, profiles)
 assert list(distance.index) == list(ranked[(frame[LAP_KEY] == example[LAP_KEY]).all(axis=1).to_numpy()][0])[:len(distance)]
+
+# the models of this track, trained again as in sections 4.1 and 4.4, to look inside
+names, on_lap = np.array(cand_by_layout[layout]), lambda index: (index.to_frame(index=False)[LAP_KEY] == example[LAP_KEY]).all(axis=1).to_numpy()
+table = lambda t: t.pivot(index=LAP_KEY, columns="corner", values=REL)
+train_x = table(train_corners[train_corners["layout"].eq(layout) & train_corners["driver_id"].isin(names)])
+test_x = table(test_corners[test_corners["layout"].eq(layout)]).reindex(columns=train_x.columns)
+raw = test_x[on_lap(test_x.index)].to_numpy(dtype=float)
+x = np.nan_to_num(raw)
+y = train_x.index.get_level_values("driver_id").map({{d: i for i, d in enumerate(names)}}).to_numpy()
+logistic, forest = [make().fit(train_x.fillna(0.0).to_numpy(dtype=float), y) for make in (make_logistic, make_forest)]
+def shares(model, x=x):
+    share = pd.Series(model.predict_proba(x)[0], index=names[model.classes_]).sort_values(ascending=False)
+    assert share.index[0] == example["driver_id"]
+    return [[d, round(float(v), 4)] for d, v in share.items()]
+scaler, weights = logistic[0], logistic[1]
+me = list(names[weights.classes_]).index(example["driver_id"])
+scaled = pd.Series(scaler.transform(x)[0], index=train_x.columns)
+weight = pd.Series(weights.coef_[me], index=train_x.columns)
+assert np.isclose((scaled * weight).sum() + weights.intercept_[me], weights.decision_function(scaler.transform(x))[0][me])
+grid = lambda v: [[round(float(v[h, c]), 3) if (h, c) in v.index else None for c in turns] for h in REL]
+votes = pd.Series([names[int(tree.predict(x)[0])] for tree in forest.estimators_]).value_counts()
+boosted = XGBClassifier(**XGB_SETTINGS, random_state=SEED, n_jobs=1).fit(train_x.to_numpy(dtype=float), y)
+rounds = list(range(0, XGB_SETTINGS["n_estimators"] + 1, 5))
+path = [np.full(len(names), 1 / len(names))] + [boosted.predict_proba(raw, iteration_range=(0, k))[0] for k in rounds[1:]]     # no tree yet: every driver is equally likely
+ahead = [d for d, _ in shares(boosted, raw)[:5]]
+inside = {{"xgboost": {{"share": shares(boosted, raw), "rounds": rounds, "path": [[d, [round(float(p[list(names).index(d)]), 4) for p in path]] for d in ahead],
+                     "uses": [round(float(v), 4) for v in pd.concat(importances, axis=1).mean(axis=1).reindex(REL)]}},
+          "logistic": {{"share": shares(logistic), "scaled": grid(scaled), "weight": grid(weight), "start": round(float(weights.intercept_[me]), 3)}},
+          "forest": {{"share": shares(forest), "votes": [[d, int(n)] for d, n in votes.items()]}}}}
+
 values = lambda t: [[None if pd.isna(v) else round(float(v), 2) for v in t[h]] for h in REL]
 json.dump({{"session_id": example["session_id"], "driver_id": example["driver_id"], "lap_number": int(example["lap_number"]), "layout": layout,
            "right_laps": len(right), "corners": [str(c) for c in turns], "lap": values(lap), "profile": values(profile[distance.index[0]]),
-           "spread": values(usual), "distance": [[d, round(float(v), 3)] for d, v in distance.items()]}}, open(OUT / "q2_example.json", "w"))
-"""
-
-SAVE_Q2_METHODS = """
-# every method on the same laps, so that their scores can be compared
-same = cnn[LAP_KEY]
-scores = pd.read_csv(processed / "q2_cnn_comparison.csv")[["method", "accuracy", "test_laps"]]
-for name, result in [("Logistic regression", result_logit), ("Random forest", result_forest)]:
-    laps = result.merge(same, on=LAP_KEY, validate="one_to_one")
-    assert len(laps) == len(same)
-    scores.loc[len(scores)] = [name, laps["rank"].eq(1).mean(), len(laps)]
-assert scores["test_laps"].eq(len(same)).all()
-scores.to_csv(OUT / "q2_methods.csv", index=False)
+           "spread": values(usual), "distance": [[d, round(float(v), 3)] for d, v in distance.items()], **inside}}, open(OUT / "q2_example.json", "w"))
 """
 
 SAVE_Q3 = """
@@ -106,6 +161,10 @@ keep = ["session_id", "season", "round", "driver_id", "team", "grid", "position"
 pd.concat(tested)[keep + ["chance_" + n for n in MODELS]].to_csv(OUT / "q3_races.csv", index=False)
 """
 
+SAVE_SHUFFLED = """
+shuffled.set_axis(["won", "log_loss"], axis=1).to_csv(OUT / "q3_shuffled.csv", index=False)      # section 7.2
+"""
+
 SAVE_Q3_TEST = """
 low_high = uncertainty["95% range"].str.split(" to ", expand=True).astype(float)
 uncertainty.assign(difference=uncertainty["log loss difference"], low=low_high[0], high=low_high[1])[
@@ -120,6 +179,14 @@ SAVE_Q4 = """
 main[main["measure"] == "lap_time_s"].drop(columns="measure").to_csv(OUT / "q4_effects.csv", index=False)
 orders.loc[orders["usable"], ["session_id", "driver_id", "lap_number", "label", "effect_lap_time_s"]].to_csv(
     OUT / "q4_calls.csv", index=False)
+"""
+
+SAVE_TESTS = """
+tests[["section", "order", "measure", "p", "p_holm", "p_bh"]].to_csv(OUT / "q4_tests.csv", index=False)      # section 4.6
+"""
+
+SAVE_WORDS = """
+pd.DataFrame(rows).set_axis(["measure", "difference", "low", "high", "clips"], axis=1).to_csv(OUT / "q4_frustrated.csv", index=False)      # section 5.3.1
 """
 
 SAVE_CHECK = """
@@ -145,10 +212,17 @@ SAVE_VOICE = """
 d.groupby(["session_id", "third"], observed=True).y.agg(clips="size", mistakes="sum").reset_index().to_csv(OUT / "q4_voice_races.csv", index=False)
 """
 
-SETUP = f"import hashlib\nimport json\nfrom pathlib import Path\nOUT = Path({str(OUT)!r})"
+SETUP = f"""
+import hashlib
+import json
+from pathlib import Path
+from matplotlib.figure import Figure
+OUT = Path({str(OUT)!r})
+Figure.savefig = lambda *args, **kwargs: None            # the figures of the report stay as they are
+"""
 
 
-def run_notebook(path, saves, redirect_figures=None):
+def run_notebook(path, saves):
     """Run a notebook in memory. `saves` maps a line of the notebook to the code to run after its cell.
 
     The run stops after the last of these cells.
@@ -160,8 +234,6 @@ def run_notebook(path, saves, redirect_figures=None):
         if cell.cell_type != "code":
             continue
         cells.append(nbformat.v4.new_code_cell(cell.source))
-        if redirect_figures and redirect_figures in cell.source:
-            cells.append(nbformat.v4.new_code_cell(f"figures = Path({tempfile.mkdtemp()!r})"))
         for line in [line for line in waiting if line in cell.source]:
             cells.append(nbformat.v4.new_code_cell(waiting.pop(line)))
         if not waiting:
@@ -171,6 +243,17 @@ def run_notebook(path, saves, redirect_figures=None):
     NotebookClient(notebook, timeout=1800, kernel_name="python3",
                    resources={"metadata": {"path": str(ROOT / "notebooks")}}).execute()
     return path.name
+
+
+NOTEBOOKS = [
+    (Q2_NOTEBOOK, {"result_forest = run_sklearn(make_forest)": SAVE_Q2}),
+    (Q4_NOTEBOOK, {"main = pd.DataFrame(rows)": SAVE_Q4, "recovery = pd.DataFrame(rows)": SAVE_CHECK, 'tests["p_holm"]': SAVE_TESTS,
+                   "battle_check = pd.DataFrame(rows)": SAVE_BATTLE, "profile = pd.DataFrame([gap_by_lap": SAVE_PROFILE,
+                   "agitated = words.str.contains": SAVE_WORDS, 'd["third"] = pd.qcut': SAVE_VOICE}),
+    (Q3_NOTEBOOK, {"fitted[name] = win_chance": SAVE_Q3, "shuffled = pd.DataFrame(shuffled": SAVE_SHUFFLED,
+                   "uncertainty = pd.DataFrame(rows)": SAVE_Q3_TEST, '"+ the other three habits": [': SAVE_Q3_HABITS}),
+    (Q1_NOTEBOOK, {"style[HABITS].isna().mean()": SAVE_MISSING, "stability(race_level_no_car)": SAVE_STABLE}),
+    (EDA_NOTEBOOK, {"rho = classified.grid.corr": SAVE_GRID})]
 
 
 # ---------------------------------------------------------------- tables built here
@@ -310,13 +393,7 @@ def main():
     jobs = [(s, sorted(set(g.driver_a) | set(g.driver_b))) for s, g in shown.groupby("session_id")]
 
     with ProcessPoolExecutor(max_workers=4) as pool:
-        runs = [pool.submit(run_notebook, Q2_NOTEBOOK, {"result_closest = run_closest(profiles)": SAVE_Q2, "result_forest = run_sklearn(make_forest)": SAVE_Q2_METHODS}),
-                pool.submit(run_notebook, Q3_NOTEBOOK, {"fitted[name] = win_chance": SAVE_Q3, "uncertainty = pd.DataFrame(rows)": SAVE_Q3_TEST, '"+ the other three habits": [': SAVE_Q3_HABITS}),
-                pool.submit(run_notebook, Q4_NOTEBOOK, {"main = pd.DataFrame(rows)": SAVE_Q4,
-                                                        "recovery = pd.DataFrame(rows)": SAVE_CHECK,
-                                                        "battle_check = pd.DataFrame(rows)": SAVE_BATTLE,
-                                                        "profile = pd.DataFrame([gap_by_lap": SAVE_PROFILE,
-                                                        'd["third"] = pd.qcut': SAVE_VOICE}, "figures = root")]
+        runs = [pool.submit(run_notebook, *notebook) for notebook in NOTEBOOKS]
         points = list(pool.map(corner_traces, jobs))
         print("corner traces:", sum(points), "points,", len(points), "races", flush=True)
         for run in runs:

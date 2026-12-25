@@ -11,11 +11,11 @@ function winChances(rows, model, scaling) {
   return raw.map(chance => chance / total);
 }
 
-// The starting grid after one driver moves to `place` and the others close up.
+// The starting grid after one driver moves to `place` and the others close up. The real places stay, also if one is empty or shared.
 function moveDriver(rows, driver, place) {
-  const order = [...rows].sort((a, b) => a.grid - b.grid).map(row => row.driver_id).filter(id => id !== driver);
-  order.splice(place - 1, 0, driver);
-  return rows.map(row => ({ ...row, grid: order.indexOf(row.driver_id) + 1 }));
+  const sorted = [...rows].sort((a, b) => a.grid - b.grid), places = sorted.map(row => row.grid), order = sorted.filter(row => row.driver_id !== driver);
+  order.splice(place - 1, 0, sorted.find(row => row.driver_id === driver));
+  return order.map((row, i) => ({ ...row, grid: places[i] }));
 }
 
 // Seconds needed to reach each point of a corner, from the speed at every point.
