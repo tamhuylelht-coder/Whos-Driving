@@ -221,6 +221,7 @@ __marimo__/
 
 # Project data (restored by notebook 00, too large for git)
 data/raw/
+data/reference/
 data/logs/
 data/cache/
 data/processed/*
