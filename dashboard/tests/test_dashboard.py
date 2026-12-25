@@ -55,6 +55,37 @@ def test_q3_picks(page):
     assert {race[:4] for race in picks["Pole"]} == set(page["q3"]["models"]) == {"2022", "2023", "2024", "2025"}
 
 
+def test_q1_style_comes_back(page):
+    """Sections 7.2 and 7.3 of the Q1 notebook."""
+    stable = page["q1"]["stable"]
+    assert [round(s["with_car"], 2) for s in stable] == [.89, .94, .98, .97] and [round(s["without_car"], 2) for s in stable] == [.51, .78, .94, .93]
+    assert {len(s["drivers"]) for s in stable} == {33} and {d[0] for s in stable for d in s["drivers"]} <= set(page["drivers"])
+    assert [round(v, 3) for v in page["q1"]["missing"][::2]] == [.585, .592]
+
+
+def test_q2_first_three_names(page):
+    """On the 13,755 laps that every method can score. Section 5 of the notebook uses 13,785, so 2 methods differ from it by 0.1."""
+    assert {name: round(100 * three, 1) for name, _, _, three in page["q2"]["methods"]} == {
+        "CNN": 81.6, "Logistic regression": 57.9, "Random forest": 56.4, "Closest profile": 50.0, "XGBoost": 52.9, "CNN, mixed names": 14.8, "Guessing": 12.6}
+
+
+def test_q3_checks(page):
+    """The winner in the first 3 (section 6.1), the mixed-up styles (7.2) and the grid (notebook 01, section 9)."""
+    q3 = page["q3"]
+    assert {name: sum(hit for race, hit in won.items() if race.startswith("2025")) for name, won in q3["top3"].items()} == {"Pole": 23, "Without style": 20, "With style": 23}
+    assert all(q3["top3"][name][race] >= hit for name, won in q3["picks"].items() for race, hit in won.items())
+    mixed = q3["error"]["mixed"]
+    assert (len(mixed), round(min(mixed), 3), round(sum(mixed) / 20, 3), q3["error"]["real"], q3["error"]["without"]) == (20, 1.292, 1.351, 1.201, 1.34)
+    assert [p[0] for p in q3["finish"]["places"]] == sorted(p[0] for p in q3["finish"]["places"]) and q3["finish"]["places"][0][1] == 1 and .5 < q3["finish"]["pole_win"] < .6
+
+
+def test_q4_checks(page):
+    """Only the lap time after push survives the correction for 30 tests (4.6), and only the pitch rises with frustrated words (5.3.1)."""
+    [(call, measure, p)] = page["q4"]["survive"]
+    assert (page["q4"]["tests"], call, measure, round(p, 3)) == (30, "push", "lap_time_s", .006)
+    assert [m["measure"] for m in page["voice"]["words"] if m["low"] > 0] == ["pitch"] and {m["clips"] for m in page["voice"]["words"]} == {142}
+
+
 def test_q4_calls(page):
     calls = {c["id"]: c["tested"] for c in page["q4"]["calls"]}
     assert [round(v, 3) for v in calls.pop("push")] == [-.139, -.229, -.055]
@@ -73,7 +104,7 @@ def test_voice_groups(page):
 
 
 def test_q2_scores(page):
-    scores = {name: round(100 * share, 1) for name, share, _ in page["q2"]["methods"]}
+    scores = {name: round(100 * share, 1) for name, share, *_ in page["q2"]["methods"]}
     assert scores == {"CNN": 59.0, "Logistic regression": 33.3, "Random forest": 33.0, "Closest profile": 28.7, "XGBoost": 28.3, "CNN, mixed names": 4.3, "Guessing": 4.2}
 
 
@@ -245,14 +276,26 @@ def test_moving_a_car_keeps_a_full_grid(page):
     rows = next(iter(q3["races"].values()))
     result = in_browser_code("""[1, 7, 20].map(place => {
         const grid = moveDriver(input.rows, input.rows[4].driver_id, place);
-        return [grid[4].grid, grid.map(r => r.grid).sort((a, b) => a - b), winChances(grid, input.model.models[input.name], input.model).reduce((a, b) => a + b)];
+        return [grid.find(r => r.driver_id === input.rows[4].driver_id).grid, grid.map(r => r.grid).sort((a, b) => a - b), winChances(grid, input.model.models[input.name], input.model).reduce((a, b) => a + b)];
     })""", {"rows": rows, "model": q3["models"]["2022"], "name": q3["names"][-1]})
     for place, (moved, grid, total) in zip((1, 7, 20), result):
         assert moved == place and grid == list(range(1, 21)) and total == pytest.approx(1)
 
 
-def test_the_example_lap_shows_both_methods(page):
-    """The pictures of the method use one lap that both models name correctly, with the distance of section 3.2 of the Q2 notebook."""
+def test_a_grid_with_empty_places_keeps_them(page):
+    """In 2 races of 2022 some places are empty or shared. A car that moves away and back must leave every chance as it was."""
+    gaps = [rows for rows in page["q3"]["races"].values() if sorted(r["grid"] for r in rows) != list(range(1, len(rows) + 1))]
+    assert len(gaps) == 2
+    for rows in gaps:
+        there, back = in_browser_code("""(() => {
+            const id = input.find(r => r.grid === 1).driver_id, at = grid => Object.fromEntries(grid.map(r => [r.driver_id, r.grid])), away = moveDriver(input, id, 5);
+            return [away.map(r => r.grid).sort((a, b) => a - b), at(moveDriver(away, id, 1))];
+        })()""", rows)
+        assert there == sorted(r["grid"] for r in rows) and back == {r["driver_id"]: r["grid"] for r in rows}
+
+
+def test_the_example_lap_shows_every_method(page):
+    """The pictures of the method use one lap that all models name correctly, with the distance of section 3.2 of the Q2 notebook."""
     lap, close = page["q2"]["example"], lambda ranked: [v for _, v in ranked]
     cnn, driver = lap["cnn"], lap["driver_id"]
     assert lap["session_id"] in page["races"] and lap["distance"][0][0] == cnn["share"][0][0] == driver
@@ -262,6 +305,26 @@ def test_the_example_lap_shows_both_methods(page):
     own, usual, spread = (np.array(lap[k], dtype=float) for k in ("lap", "profile", "spread"))
     with np.errstate(invalid="ignore", divide="ignore"):
         assert np.nanmean(((own - usual) / spread) ** 2) == pytest.approx(lap["distance"][0][1], abs=5e-3)
+
+
+def test_the_example_lap_inside_the_other_models(page):
+    lap = page["q2"]["example"]
+    for model in ("logistic", "forest", "xgboost"):
+        shares = [v for _, v in lap[model]["share"]]
+        assert lap[model]["share"][0][0] == lap["driver_id"] and shares == sorted(shares, reverse=True) and sum(shares) == pytest.approx(1, abs=2e-3)
+        assert {d for d, _ in lap[model]["share"]} == {d for d, _ in lap["cnn"]["share"]}
+    assert np.array(lap["logistic"]["weight"]).shape == np.array(lap["logistic"]["scaled"]).shape == np.array(lap["lap"]).shape
+    assert sum(n for _, n in lap["forest"]["votes"]) == 180 and lap["driver_id"] in dict(lap["forest"]["votes"])
+
+
+def test_every_model_names_the_same_laps(page):
+    """The Model switch and the bars of "Compared with other methods" must give the same scores."""
+    scores, named = {name: share for name, share, *_ in page["q2"]["methods"]}, page["q2"]["named"]
+    tested = lambda rows: pd.DataFrame(rows).groupby([0, 1])[3].sum().to_dict()
+    assert set(named) == {"cnn", "logistic", "forest", "xgboost", "profile"}
+    for model, name in [("cnn", "CNN"), ("logistic", "Logistic regression"), ("forest", "Random forest"), ("xgboost", "XGBoost"), ("profile", "Closest profile")]:
+        assert tested(named[model]) == tested(named["cnn"])
+        assert sum(r[3] for r in named[model] if r[1] == r[2]) / page["q2"]["test_laps"] == pytest.approx(scores[name], abs=1e-9)
 
 
 def test_every_race_has_corner_speeds(page):

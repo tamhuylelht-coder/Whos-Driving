@@ -39,13 +39,14 @@ function voiceWords(app) {
 
 function radio(app, view) {
   const { q4, drivers, voice } = app.data, top = heading(app, view, "Do radio calls change how they drive?"), box = make("div", { class: "grid" }, view), REACH = .9;
+  const survivors = q4.survive.map(([call]) => `“${q4.calls.find(c => c.id === call).name.toLowerCase()}”`);
   let rows = [];
 
-  const calls = panel(app, box, { id: "calls", title: "Lap time after each call", tall: 488, wide: 7, draw(body, scope) {
+  const calls = panel(app, box, { id: "calls", title: "Lap time after each call", tall: 512, wide: 7, draw(body, scope) {
     const key = legend(body), list = make("div", { class: "calls", role: "radiogroup", "aria-label": "Radio call" }, body), foot = make("div", { class: "calls-axis" }, body), across = w => v => scale(-REACH, REACH, 8, w - 8)(clamp(v, -REACH, REACH));
     chart(foot, (svg, w) => {
       for (const v of [-.6, -.3, 0, .3, .6]) make("text", { x: across(w)(v), y: 14, "text-anchor": "middle", class: v ? null : "ink" }, svg, v ? signed(v, 1) : "0");
-      make("text", { x: 8, y: 33 }, svg, "← Faster"); make("text", { x: across(w)(0), y: 33, "text-anchor": "middle" }, svg, "seconds a lap"); make("text", { x: w - 8, y: 33, "text-anchor": "end" }, svg, "Slower →");
+      make("text", { x: 8, y: 33 }, svg, "← Faster"); make("text", { x: across(w)(0), y: 33, "text-anchor": "middle" }, svg, w < 260 ? "s a lap" : "seconds a lap"); make("text", { x: w - 8, y: 33, "text-anchor": "end" }, svg, "Slower →");
     });
     const lines = q4.calls.map((call, i) => {
       const row = make("button", { type: "button", class: "call", role: "radio" }, list), name = make("span", {}, row, call.name);
@@ -73,17 +74,19 @@ function radio(app, view) {
       lines.forEach(({ row, small, redraw }, i) => {
         const r = rows[i], on = i === app.state.call;
         row.setAttribute("aria-checked", on); row.tabIndex = on ? 0 : -1;
-        small.textContent = driver ? `${r.all.n} calls, ${r.mine.n} to ${drivers[driver].code}` : `${r.all.n} calls`;
+        small.textContent = driver ? `${count(r.all.n, "call")}, ${r.mine.n} to ${drivers[driver].code}` : count(r.all.n, "call");
         redraw();
       });
-      scope("How the lap time changes after a [[radio call]], compared with the teammate.\nClick a call to see it lap by lap.");
+      const far = rows.flatMap(r => r.list).filter(c => Math.abs(c[0]) > REACH).length;
+      scope(`How the lap time changes after a [[radio call]], compared with the teammate.\nClick a call to see it lap by lap.${far ? ` ${count(far, "call")} beyond ${REACH} s ${far === 1 ? "sits" : "sit"} at the edge.` : ""}${app.tested() ? `\nOf all ${q4.tests} tests in our notebook, only the lap time after ${survivors.join(" and ")} stays clear after a strict correction for luck.` : ""}`);
       key([["dot-only", GREY, "1 call"], ["full", INK, "Average, clear change"], ["open", INK, "Average, no clear change"], ["across", INK, "95% interval"], ...(driver ? [["full", app.colour(), drivers[driver].name]] : [])]);
     };
   },
   table: () => ({ columns: ["call", "driver", "season", "race", "lap", "change (s a lap)"], rows: rows.flatMap(r => r.list.filter(c => !app.state.driver || c[1] === app.state.driver).map(c => [r.call.name, drivers[c[1]].name, c[2].slice(0, 4), app.data.races[c[2]].event, c[3], c[0]])) }),
   method: () => {
     const { call, list, all } = rows[app.state.call], name = call.name.toLowerCase(), idea = "Does the driver get faster after the call, by more than the teammate does in the same laps?";
-    const limits = ["“Push” often follows slower laps. When the notebook allows for them, the gain is no longer clear, so part of it may be recovery.", "The interval counts races, not calls, and needs at least 5. With a filter it is a t-interval."];
+    const limits = [`The chart ends at ${REACH} s. Calls beyond it are drawn at the edge, and the averages use their real values.`, "“Push” often follows slower laps. When the notebook allows for them, the gain is no longer clear, so part of it may be recovery.", "The interval counts races, not calls, and needs at least 5. With a filter it is a t-interval.",
+      `We made ${q4.tests} tests, so a few would look clear by luck. The Holm correction allows for that. ${q4.survive.map(([call, , p]) => `The lap time after “${q4.calls.find(c => c.id === call).name.toLowerCase()}” keeps p = ${p.toFixed(3)}, the others do not stay below 0.05.`).join(" ")}`];
     if (!list.length) return { idea, limits };
     const typical = [...list].sort((a, b) => Math.abs(a[0] - all.mean) - Math.abs(b[0] - all.mean))[0], sure = all.low > 0 || all.high < 0;
     return { idea, limits, steps: [
@@ -93,7 +96,7 @@ function radio(app, view) {
       { sign: "→", value: all.low == null ? "Not tested" : sure ? "Clear" : "Not clear", title: all.low == null ? "Too few races" : `95% interval: ${span95(all.low, all.high, 2)}`, text: all.low == null ? "" : sure ? "It leaves out 0." : "It includes 0, so the change may be chance." }] };
   } });
 
-  const around = panel(app, box, { id: "around", title: "Lap by lap", tall: 488, wide: 5, draw(body, scope, title) {
+  const around = panel(app, box, { id: "around", title: "Lap by lap", tall: 512, wide: 5, draw(body, scope, title) {
     const redraw = chart(make("div", { class: "plot" }, body), (svg, w, h) => {
       const call = q4.calls[app.state.call], x = scale(q4.laps[0], q4.laps.at(-1), 58, w - 14), reach = Math.max(...q4.calls.flatMap(c => c.profile).map(Math.abs)) * 1.12, y = scale(reach, -reach, h - 34, 24);
       for (const [from, text] of [[-3, "3 before"], [1, "3 after"]]) { make("rect", { x: x(from) - 11, y: 24, width: x(from + 2) - x(from) + 22, height: h - 58, class: "band", rx: 4 }, svg); make("text", { x: x(from + 1), y: 15, "text-anchor": "middle" }, svg, text); }
@@ -114,7 +117,7 @@ function radio(app, view) {
   const stress = panel(app, box, { id: "stress", title: "Mistakes after a message", tall: 344, wide: 5, everyone: true, draw(body, scope) {
     let groups = [];
     const redraw = chart(make("div", { class: "plot" }, body), (svg, w, h) => {
-      const left = 44, bottom = h - 46, high = Math.max(.08, ...groups.map(r => r.high ?? r.share ?? 0)) * 1.06, y = scale(high, 0, 8, bottom), wide = (w - left) / 3;
+      const left = 44, bottom = h - 46, high = Math.max(.08, ...groups.map(r => r.high ?? r.share ?? 0)) * 1.06, y = scale(high, 0, (w - left) / 3 < 120 ? 26 : 8, bottom), wide = (w - left) / 3, narrow = wide < 120;
       yAxis(svg, y, ticks(0, high, 4), left, w, v => percent(v));
       groups.forEach((r, i) => {
         const x = left + (i + .5) * wide;
@@ -122,14 +125,14 @@ function radio(app, view) {
         make("text", { x, y: h - 6, "text-anchor": "middle" }, svg, `${r.mistakes} of ${r.n.toLocaleString("en")}`);
         if (r.share == null) return;
         estimate(svg, { x, y: y(r.share), low: r.low == null ? null : y(r.low), high: r.low == null ? null : y(r.high), colour: INK, filled: true, across: false, r: 6 });
-        make("text", { x: x + 14, y: y(r.share) + 5, class: "strong" }, svg, percent(r.share, 1));
+        make("text", narrow ? { x, y: y(r.high ?? r.share) - 11, "text-anchor": "middle", class: "strong" } : { x: x + 14, y: y(r.share) + 5, class: "strong" }, svg, percent(r.share, 1));
       });
     });
     return () => { groups = measureVoice(app); scope("How often a [[mistake]] follows within 3 laps.\nAll drivers together."); redraw(); };
   },
   table: () => ({ columns: ["season", "race", "voice", "messages", "followed by a mistake"], rows: voice.each.filter(r => app.keep(r[0])).map(r => [r[0].slice(0, 4), app.data.races[r[0]].event, VOICES[r[1]].toLowerCase(), r[2], r[3]]) }),
   method: () => {
-    const [calm, , tense] = measureVoice(app), gap = voiceGap(app, app.keep), points = v => signed(100 * v, 1), limits = ["The score is pitch, loudness and speaking rate against that driver's own normal voice. It may not capture stress well, so it is never shown per driver.", "The 3 groups are equal thirds of all messages. The interval counts races."];
+    const [calm, , tense] = measureVoice(app), gap = voiceGap(app, app.keep), points = v => signed(100 * v, 1), limits = ["The score is pitch, loudness and speaking rate against that driver's own normal voice. It may not capture stress well, so it is never shown per driver.", "The 3 groups are equal thirds of all messages.", "The lines in the chart treat every message as independent, as in the notebook. The interval of the difference counts races, because messages of one race are alike."];
     const idea = "Does a [[mistake]] follow more often within 3 laps when the message sounded stressed?";
     if (!calm.n || !tense.n) return { idea, limits };
     return { idea, limits, steps: [
@@ -139,17 +142,25 @@ function radio(app, view) {
       { sign: "→", value: !gap ? "Not tested" : gap[1] > 0 || gap[2] < 0 ? "Clear" : "Not clear", title: gap ? `95% interval: ${points(gap[1])} to ${points(gap[2])}` : "Too few mistakes or races", text: !gap ? "" : gap[1] > 0 || gap[2] < 0 ? "It leaves out 0." : "It includes 0, so the difference may be chance." }] };
   } });
 
-  const check = panel(app, box, { id: "check", title: "Does the voice change in a fight?", tall: 344, wide: 4, draw(body, scope) {
-    const names = { pitch: "Pitch", loudness: "Loudness", "speaking rate": "Speaking rate" }, redraw = chart(make("div", { class: "plot" }, body), (svg, w, h) => {
-      const left = 104, x = scale(-.4, .4, left, w - 6), row = Math.min(54, (h - 26) / 3);
+  const check = panel(app, box, { id: "check", title: "Does the voice react at all?", tall: 344, wide: 4, draw(body, scope) {
+    const names = { pitch: "Pitch", loudness: "Loudness", "speaking rate": "Speaking rate" }, groups = [voice.battle, voice.words], reach = 1.08 * Math.max(...groups.flat().flatMap(m => [Math.abs(m.low), Math.abs(m.high)]));
+    legend(body)([["full", GREY, "Another car close"], ["full", MARK, "Frustrated words"]]);
+    const redraw = chart(make("div", { class: "plot" }, body), (svg, w, h) => {
+      const left = 100, x = scale(-reach, reach, left, w - 6), row = Math.min(54, (h - 26) / 3);
       make("line", { x1: x(0), x2: x(0), y1: 0, y2: row * 3, class: "zero" }, svg);
-      voice.battle.forEach((m, i) => { const y = (i + .5) * row; make("text", { x: 0, y: y + 4.5, class: "ink" }, svg, names[m.measure]); estimate(svg, { x: x(m.difference), y, low: x(m.low), high: x(m.high), colour: INK, filled: false, r: 6 }); });
-      for (const [v, text, anchor] of [[-.4, "Lower", "start"], [0, "Same", "middle"], [.4, "Higher", "end"]]) make("text", { x: x(v), y: row * 3 + 18, "text-anchor": anchor }, svg, text);
+      groups.forEach((list, k) => list.forEach((m, i) => {
+        const y = (i + .5) * row + (k ? 9 : -9);
+        if (!k) make("text", { x: 0, y: y + 13.5, class: "ink" }, svg, names[m.measure]);
+        const mark = estimate(svg, { x: x(m.difference), y, low: x(m.low), high: x(m.high), colour: k ? MARK : GREY, filled: m.low > 0 || m.high < 0, r: 5.5 });
+        hint(app, mark, `${names[m.measure]}, ${k ? "frustrated words" : "another car close"}\n${signed(m.difference, 2)} (${span95(m.low, m.high, 2)}) usual spreads`);
+      }));
+      for (const [v, text, anchor] of [[-reach, "Lower", "start"], [0, "Same", "middle"], [reach, "Higher", "end"]]) make("text", { x: x(v), y: row * 3 + 18, "text-anchor": anchor }, svg, text);
     });
-    return () => { scope("Messages with another car close, against all others.\nNo measure clearly changes."); redraw(); };
+    return () => { scope("Against all other messages. Only pitch clearly rises, and only with frustrated words."); redraw(); };
   },
-  method: () => ({ idea: "Another car close behind or ahead should be stressful, so the voice should change. It does not clearly: all 3 intervals include 0.",
-    limits: ["So the stress score may not capture stress well.", "All seasons. The filters do not change it."] }) });
+  table: () => ({ columns: ["messages", "measure", "difference", "low 95%", "high 95%"], rows: [["another car close", voice.battle], ["frustrated words", voice.words]].flatMap(([name, list]) => list.map(m => [name, m.measure, m.difference, m.low, m.high])) }),
+  method: () => ({ idea: "A stress score should rise in stressful moments. We checked 2 of them.",
+    limits: ["Another car close, behind or ahead: no measure clearly changes. So the stress score may not capture stress well.", `Frustrated words, such as “come on” or “what was that”: pitch rises in these ${count(voice.words[0].clips, "message")}. We added this check after the first results.`, "Measured in usual spreads of that driver's voice (standard deviations). All seasons. The filters do not change it."] }) });
 
   const speakers = panel(app, box, { id: "speakers", title: "Who is talking", tall: 344, wide: 3, draw(body, scope) {
     const total = Object.values(voice.roles).reduce((a, b) => a + b, 0), share = k => Math.round(100 * voice.roles[k] / total), list = make("div", { class: "comms" }, body);

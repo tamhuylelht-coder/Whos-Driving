@@ -26,7 +26,7 @@ function sameSeason(app, view) {
   // The same laps, named by the model from earlier seasons and by the model of this season
   const GROUPS = [0, 1].map(isNew => [...new Set(split.same.filter(r => r[5] === isNew).map(r => r[1]))].map(id => ({ id, share: lapShare(split.same.filter(r => r[1] === id)).share })).sort((a, b) => b.share - a.share).map(d => d.id));
   const pair = rows => ({ old: lapShare(rows, 3), now: lapShare(rows, 4), gain: lapShare(rows.map(r => [r[0], r[1], r[2], r[4] - r[3]])).share, span: rows.length ? raceInterval(perRace(rows.map(r => [r[0], r[4] - r[3], r[2]]))) : null });
-  const sameLaps = () => split.same.filter(r => app.keep(r[0])), points = v => signed(100 * clamp(v, -1, 1), 0);
+  const sameLaps = () => split.same.filter(r => app.keep(r[0])), points = v => signed(100 * clamp(v, -1, 1), 1), exact = v => percent(v, 1);   // 1 decimal, so that a gain fits its 2 scores
   const groupsNow = () => [0, 1].map(k => pair(sameLaps().filter(r => r[5] === k)));
 
   // The experiment and its result in one picture: what each model learned from, the races both were tested on, and the 2 scores
@@ -36,7 +36,7 @@ function sameSeason(app, view) {
     const key = legend(box);
     let e = null, all = null, chance = 0;
     const redraw = chart(make("div", { class: "plot" }, box), (svg, w, h) => {
-      const small = w < 620, right = small ? w : w * .56, slot = right / 5, gap = small ? 6 : 12, cell = (slot - gap) / 24, x = small ? scale(0, 1, 0, w - 58) : scale(0, 1, right + 36, w - 58), bottom = h - 22;
+      const small = w < 620, right = small ? w : w * .56, slot = right / 5, gap = small ? 6 : 12, cell = (slot - gap) / 24, x = small ? scale(0, 1, 0, w - 76) : scale(0, 1, right + 36, w - 76), bottom = h - 22;
       const starts = small ? [44, 172] : [54, 134], barAt = small ? 46 : 0, thick = 30, colour = app.state.driver ? app.colour() : MARK, at = s => (Number(s.slice(0, 4)) - FIRST) * slot + (Number(s.slice(5, 7)) - 1) * cell;
       for (let y = FIRST; y <= LAST; y++) make("text", { x: (y - FIRST) * slot, y: 12 }, svg, y);
       if (!small) make("text", { x: x(0), y: 12 }, svg, "Laps with the right name");
@@ -57,7 +57,7 @@ function sameSeason(app, view) {
         const bar = make("g", {}, svg);
         make("rect", { x: x(0), y: y0, width: Math.max(2, x(k ? low === score.share ? score.share : e.old.share : score.share) - x(0)), height: thick, fill: LEARNED }, bar);
         if (k && high > low) make("rect", { x: x(low), y: y0, width: x(high) - x(low), height: thick, ...(score.share > e.old.share ? { fill: colour } : { fill: "none", stroke: GREY, "stroke-dasharray": "4 4" }) }, bar);
-        make("text", { x: x(1) + 12, y: y0 + 23, class: "strong", style: "font:600 24px var(--narrow)" }, bar, percent(score.share));
+        make("text", { x: x(1) + 12, y: y0 + 23, class: "strong", style: "font:600 24px var(--narrow)" }, bar, exact(score.share));
         if (k) {
           const text = make("text", { x: x(0), y: y0 + thick + 27, class: "halo" }, bar);
           make("tspan", { class: "gain", style: `fill:${colour}` }, text, `${points(e.gain)} points`);
@@ -99,7 +99,7 @@ function sameSeason(app, view) {
       let from = left;
       groups.forEach(({ rows, all }, k) => {
         const to = from + rows.length * wide;
-        make("text", { x: from + 4, y: 13, class: "ink" }, svg, `${k ? "New in the team" : "Stayed in the team"}${all.old.n ? `: ${percent(all.old.share)} to ${percent(all.now.share)}` : ""}`);
+        make("text", { x: from + 4, y: 13, class: "ink" }, svg, `${k ? "New in the team" : "Stayed in the team"}${all.old.n ? `: ${exact(all.old.share)} to ${exact(all.now.share)}` : ""}`);
         rows.forEach((e, i) => {
           const x = from + (i + .5) * wide, own = e.id === driver, g = make("g", { class: `column${driver && !own ? " other" : ""}`, role: "button", tabindex: 0, "aria-label": `${drivers[e.id].full}, ${e.old.n ? `${percent(e.old.share)} to ${percent(e.now.share)}` : "no test lap"}` }, svg);
           make("rect", { x: x - wide / 2, y: 22, width: wide, height: h - 22, class: "row", rx: 3 }, g);
@@ -131,8 +131,8 @@ function sameSeason(app, view) {
     const limits = ["The extra can be the car itself, or how the driver adapts to it. This test cannot separate the two."];
     if (!stayed.old.n || !fresh.old.n) return { idea, limits: ["This selection has only one of the 2 groups.", ...limits] };
     return { idea, limits, steps: [
-      { value: points(fresh.gain), unit: "points", title: "Gain in a new team", text: `From ${percent(fresh.old.share)} to ${percent(fresh.now.share)} of ${count(fresh.old.n, "lap")}.` },
-      { sign: "−", value: points(stayed.gain), unit: "points", title: "Gain of those who stayed", text: `From ${percent(stayed.old.share)} to ${percent(stayed.now.share)} of ${count(stayed.old.n, "lap")}.` },
+      { value: points(fresh.gain), unit: "points", title: "Gain in a new team", text: `From ${exact(fresh.old.share)} to ${exact(fresh.now.share)} of ${count(fresh.old.n, "lap")}.` },
+      { sign: "−", value: points(stayed.gain), unit: "points", title: "Gain of those who stayed", text: `From ${exact(stayed.old.share)} to ${exact(stayed.now.share)} of ${count(stayed.old.n, "lap")}.` },
       { sign: "=", value: points(fresh.gain - stayed.gain), unit: "points", title: "What the new car adds", text: "If the model knew only the driver, this would be about 0." }] };
   } });
 
@@ -211,7 +211,7 @@ function sameSeason(app, view) {
   // Which numbers give a driver away: how far XGBoost falls when one of them is mixed up
   const drops = () => { const by = new Map(); for (const [s, name, v] of split.features) if (app.keep(s)) by.set(name, [...(by.get(name) ?? []), v]); return [...by].map(([name, all]) => ({ name, n: all.length, drop: meanOf(all) })).sort((a, b) => b.drop - a.drop); };
   const features = panel(app, grid, { id: "season-features", title: "What gives a driver away", tall: 318, wide: 6, everyone: true, draw(box, scope) {
-    legend(box)([["block", MARK, "From the 2 pedals"], ["block", GREY, "Gear and engine"]]);
+    legend(box)([["block", MARK, "From the 2 pedals"], ["block", GREY, "Other numbers"]]);
     let bars = [];
     const redraw = chart(make("div", { class: "plot" }, box), (svg, w, h) => bars.length ? barRows(svg, w, h, bars, v => signed(-100 * v, 1), 168) : note(svg, w, h, "No tested race in this selection."));
     return () => {
@@ -226,9 +226,9 @@ function sameSeason(app, view) {
 
   return { update() {
     const { driver } = app.state, list = kept(), all = lapShare(list), own = lapShare(list.filter(r => r[1] === driver)), both = sameLaps(), every = pair(both), his = pair(both.filter(r => r[1] === driver));
-    const moved = e => `from ${percent(e.old.share)} to ${percent(e.now.share)}`, scored = e => `${percent(e.share)} of ${count(e.n, "lap")}`;
+    const moved = e => `from ${exact(e.old.share)} to ${exact(e.now.share)}`, scored = e => `${exact(e.share)} of ${count(e.n, "lap")}`;
     if (driver) top.answer(!own.n ? `${drivers[driver].name} has no test lap here.` : his.old.n ? `${drivers[driver].name}: ${moved(his)} of the same laps, when the model learns in the same season.` : `The CNN names ${scored(own)} by ${drivers[driver].name}.`, his.old.n ? `All drivers: ${moved(every)}.` : `All drivers: ${scored(all)}. Guessing gets ${percent(guess(list), 1)}.`);
-    else if (every.old.n) top.answer(`${every.now.share > every.old.share ? app.tested() ? "Yes: the" : "The" : "Not here: the"} CNN goes ${moved(every)} of the same laps, when it learns in the same season.`, `Before, it had learned from earlier seasons. Guessing gets ${percent(guess(list.filter(r => races[r[0]].season === LAST)), 1)}.`);
+    else if (every.old.n) top.answer(`${every.now.share > every.old.share ? app.tested() ? "Yes: the" : "The" : "Not here: the"} CNN goes ${moved(every)} on the same laps.`, `First it had learned from earlier seasons, then from the same season. Guessing gets ${percent(guess(list.filter(r => races[r[0]].season === LAST)), 1)}.`);
     else top.answer(`The CNN names ${scored(all)} when it learns in the same season. Guessing gets ${percent(guess(list), 1)}.`, "Only 2025 was named by both models, so there is nothing to compare here.");
     result.box.hidden = same.box.hidden = !both.length;
     [...(both.length ? [result, same] : []), plan, methods, features].forEach(p => p.update());
