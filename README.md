@@ -9,7 +9,7 @@
 Comparing teammates reduces differences between cars. Setup, traffic and strategy can still influence the result.
 
 - **Q1. Style.** Do drivers show a measurable, consistent style (braking point, minimum corner speed, throttle return, gear) when they share a car?
-- **Q2. Identification.** Can a model name the driver from one anonymous lap? We compare two corner-feature methods with a 1D CNN on raw traces. The honest reading is that the CNN recognises a **driver in a car**, because part of what it learns is the car (section 8.3 of the notebook tests this).
+- **Q2. Identification.** Can a model name the driver from one anonymous lap? We compare four corner-feature methods (closest profile, XGBoost, logistic regression, random forest) with a 1D CNN on raw traces. The honest reading is that the CNN recognises a **driver in a car**, because part of what it learns is the car (section 8.3 of the notebook tests this).
 - **Q3. Prediction.** Does driving style, added to grid position and team pace, predict the race winner better than grid and team alone?
 - **Q4. Team radio.** Do pit-wall orders change driving, and does stress in the voice predict errors?
 
@@ -17,13 +17,15 @@ Comparing teammates reduces differences between cars. Setup, traffic and strateg
 
 - Use Python 3.13, with about 5.13 GB (decimal, 4.78 GiB as Windows shows it) of free space for the data release, plus space for the environment and outputs
 - Request access to the [cleaned dataset](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
-- The data is in 3 Hugging Face datasets - the notebooks download only the first one
+- The project uses these Hugging Face repositories. The main run downloads only the first one and the shared CNN weights; notebook 06 downloads the reference outputs
 
 | Dataset | What it holds | Access |
 |---|---|---|
 | [Cleaned](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) | Tables, telemetry and corner files that the notebooks read | Public page, access on request |
 | [Raw](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw) | Files as collected, before cleaning, without audio | Private, team only |
 | [Raw-Audio](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio) | Team radio MP3 files and order labels, for Q4 | Private, team only |
+| [Processed](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Processed) | Our reference output tables, for notebook 06 | Private, team only |
+| [q2-cnn-weights](https://huggingface.co/maxVinstappen/q2-cnn-weights) and [q2-experiments-weights](https://huggingface.co/maxVinstappen/q2-experiments-weights) | The trained Q2 CNNs for notebooks 03a and 03b | Private, team only |
 
 - Use a private read token in the login prompt only - skip login if every input already matches the inventory
 
@@ -42,7 +44,7 @@ hf auth login
 All versions are pinned with `==` in `requirements.txt`, for Python 3.13.
 
 **Core**
-- **Data handling:** `numpy==2.5.5`, `pandas==2.3.3`, `pyarrow==26.0.1`, `scipy==1.18.1`, `tabulate==0.10.0`
+- **Data handling:** `numpy==2.5.5`, `pandas==2.3.3`, `pyarrow==26.0.0` (the version that wrote the release, so rebuilt files get the same SHA-256), `scipy==1.18.1`, `tabulate==0.10.0`
 - **Modelling:** `scikit-learn==1.10.0`, `xgboost==3.4.1`, `statsmodels==0.15.0`
 - **Neural network (Q2 CNN):** `torch==2.15.0`
 - **Visualisation:** `matplotlib==3.11.2`
@@ -57,41 +59,114 @@ All versions are pinned with `==` in `requirements.txt`, for Python 3.13.
 - **Report PDF:** `Markdown==3.11`, `xhtml2pdf==0.2.29`
 - **Phuong's experiment** (separate environment, `experiments/phuong/requirements.txt`): `numpy==2.3.5`, `scipy==1.16.3`, `scikit-learn==1.7.2`, `torch==2.15.0`, `xgboost==3.4.1`, plus `fastapi`, `uvicorn`, `httpx` and `soundfile` for the replay pilot
 
-## 3 - Run
+## 3 - Reproduce our results
 
-Run the notebooks in order, each one in a fresh kernel. In a notebook editor, select the environment above and use restart and run all. Or run this command in the active environment:
+This is the complete run, from the raw files to the check against our results. It rebuilds the clean data, so it tests the cleaning too. It needs about 100 GB of free disk and several hours, most of it the 12 GB download and the 1-hour build.
 
-```text
-python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipynb notebooks/00b_corner_checks.ipynb notebooks/01_eda.ipynb notebooks/02_Q1_teammates.ipynb notebooks/03a_Q2_identification.ipynb notebooks/03b_Q2_split_experiments.ipynb notebooks/04_Q3_race_winner.ipynb
+### Before you start
+
+- Use Python 3.13 and a fresh clone. `data/clean`, `data/processed` and `data/cache` must not exist yet
+- Ask for access to the Hugging Face repositories in section 2: Raw, Raw-Audio, Processed and the two weights repositories
+- Set `PYTHONUTF8=1` in the terminal first (PowerShell: `$env:PYTHONUTF8 = "1"`). Without it, Windows saves apostrophes as garbled text
+
+### Steps
+
+**Step 1 - Create the environment.** Gives the pinned packages (pyarrow 26.0.0, torch 2.15.0):
+
+```powershell
+python -m venv .venv
+.venv/Scripts/Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-- Keep this order - Q2 and Q3 read `style_laps.parquet` from Q1
-- The command recreates the output files listed in section 4. Add `--inplace` to save the cell outputs
-- The timeout is per cell in seconds - increase it for slow first downloads
-- Notebook 03a trains the Q2 CNN, which takes about 10 to 15 minutes. 
-- In a restricted Windows profile, set `JUPYTER_CONFIG_DIR` and `JUPYTER_DATA_DIR` to writable folders under `.venv` before running
-- See [data access and verification](data/README.md) for the input revision and recovery steps
-
-### Q4: team radio (needs the private audio)
-
-Q4 uses the order labels in `labels/radio_labels.csv`. It also needs the race audio, which is not in the pinned release. The audio is in a private team repository on Hugging Face, so ask the team for access. With access, run these from the repository root after notebook 00a. The voice step takes about 10 minutes and downloads its speaker model on first use.
+**Step 2 - Sign in to Hugging Face.** Gives access to the private repositories:
 
 ```text
-hf download maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/clean
+hf auth login
+```
+
+**Step 3 - Download the raw files** (12 GB) into `data/raw/`:
+
+```text
+hf download maxVinstappen/Whos-Driving-F1-Dataset-Raw --repo-type dataset --local-dir data/raw
+```
+
+**Step 4 - Download the radio audio** (4.9 GB, needed for Q4) into `data/raw/radio_audio/`:
+
+```text
+hf download maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio --repo-type dataset --include "radio_audio/*" --local-dir data/raw
+```
+
+**Step 5 - Read the FIA upgrade documents.** The build stops without this. Gives `data/processed/fia_upgrades.parquet`:
+
+```text
+python -m src.data.fia_upgrades
+```
+
+**Step 6 - Build the clean data** (about 1 hour). Gives `data/clean/`, with the radio audio linked in:
+
+```text
+python -m src.processing.build
+```
+
+**Step 7 - Cut the laps into corners.** Gives `data/processed/corner_telemetry/` and `corner_sessions.csv`:
+
+```text
+python -m src.corners --out-dir data/processed
+```
+
+**Step 8 - Check the clean data against the release.** Notebook 00a compares all 1,032 input files by SHA-256 and writes `data/processed/input_inventory.csv`:
+
+```text
+python -X utf8 -m jupyter execute --timeout=3600 notebooks/00a_data_release.ipynb
+```
+
+- It should report all 1,032 files verified. Our rebuild matched 1,031 of them byte for byte. The one that differs is `corner_sessions.csv`, which lists one more skipped session (2025_17_Q, which has no laps). 00a replaces it with the release copy
+- If 00a downloads many files, the rebuild differs from the release. Check that `pyarrow` is 26.0.0
+
+**Step 9 - Run the analysis notebooks** (Q1 to Q3). Run each notebook in a fresh kernel, in this order, because Q2 and Q3 read `style_laps.parquet` from Q1. Gives the Q1 to Q3 tables in `data/processed/` and the figures in `report/figures/`:
+
+```text
+python -X utf8 -m jupyter execute --timeout=3600 notebooks/00b_corner_checks.ipynb notebooks/01_eda.ipynb notebooks/02_Q1_teammates.ipynb notebooks/03a_Q2_identification.ipynb notebooks/03b_Q2_split_experiments.ipynb notebooks/04_Q3_race_winner.ipynb
+```
+
+**Step 10 - Run the Q4 team radio analysis.** Gives `radio_exclusions.csv`, the Q4 tables and the private voice files. The voice step takes about 10 minutes, prints nothing until the end and downloads a 28 MB speaker model on first use:
+
+```text
 python -X utf8 -m jupyter execute --timeout=900 notebooks/00c_radio_checks.ipynb
 python -m src.q4_voice
 python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
 ```
 
-- `00c_radio_checks` lists the radio clips Q4 must drop (copied audio and impossible speech speed) in `radio_exclusions.csv`
-- Without access to the audio, run 00a to 04 only
+**Step 11 - Compare with our results.** Notebook 06 downloads our reference outputs into `data/reference/` and passes or fails every table:
 
-### Q2 raw telemetry comparison
+```text
+python -X utf8 -m jupyter execute --timeout=900 notebooks/06_check_reproduction.ipynb
+```
 
-- Notebook 03a passes its training and test lap IDs and candidate drivers to `src.q2_cnn`
-- A separate PyTorch process reads the telemetry for each race, fits a 1D CNN on the eligible 2021-2024 laps and ranks drivers for 2025
-- The CNN comparison uses the test laps available to all three methods. The corner-feature tables keep their full sample
-- Check `data/processed/q2_cnn/coverage.csv` for trace availability and `data/processed/q2_cnn/training_loss.csv` for the observed and shuffled runs. `data/processed/q2_cnn_by_track.csv` has the breakdown by circuit
+### Check the result
+
+Notebook 06 downloads our reference outputs into `data/reference/` and compares them with your `data/processed/`.
+
+- Tables that do not depend on the computer must match exactly. XGBoost and CNN accuracies may differ by at most 2 points
+- Notebooks 03a and 03b score our shared CNN weights, after checking their SHA-256, so the CNN numbers should not differ at all. Set `RETRAIN_CNN = True` in a notebook to train the CNN again (about 10 to 15 minutes, and the result changes slightly with the machine)
+- Without `--inplace`, a notebook runs but is not saved, so a run that ends without an error has passed. 06 stops with an error that names the table if a result differs. To see its summary, run it in a notebook editor and do not save it
+- Figures and numbers that a notebook only prints are not compared. The figures in `report/figures/` are tracked in Git, so `git status report/figures` shows which ones changed
+- The same values can be stored with a different pyarrow version in the file footer. We compare values, so that does not count as a difference
+
+### What to expect
+
+- 03a names the driver in 8,113 of 13,755 test laps (59.0%)
+- 03b gives 74.4% for the 1D CNN
+- Q4 finds `"push"` calls 0.139 s faster than the teammate (152 calls, Holm p = 0.006)
+- 06 ends with "All 26 tables agree with the reference"
+
+### Troubleshooting
+
+- A slow first download: raise `--timeout` (seconds per cell)
+- In a restricted Windows profile, set `JUPYTER_CONFIG_DIR` and `JUPYTER_DATA_DIR` to writable folders under `.venv`
+- On macOS or Linux, activate with `source .venv/bin/activate`
+- See [data access and verification](data/README.md) for the input revision and recovery steps
 
 ## 4 - Follow the evidence
 
@@ -106,6 +181,7 @@ python -X utf8 -m jupyter execute --timeout=900 notebooks/05_Q4_radio.ipynb
 | [03b](notebooks/03b_Q2_split_experiments.ipynb) | Q2: can we name the driver in later races of the same season? | q2_experiments/ |
 | [04](notebooks/04_Q3_race_winner.ipynb) | Q3: can we predict the race winner, and does driver style help? | q3_features.csv, q3_results.csv and q3_predictions.csv |
 | [05](notebooks/05_Q4_radio.ipynb) | Q4: do orders change driving, and does voice stress predict errors? | radio_orders, radio_order_laps and radio_traits (parquet) |
+| [06](notebooks/06_check_reproduction.ipynb) | Does this computer reproduce our results? | nothing (writes `data/reference/`) |
 
 - Figures go to `report/figures/`. The notebooks contain the interpretation and limitations
 - 00c and 05 need the private race audio (see section 3)
@@ -133,6 +209,7 @@ Whos-Driving/
 │   ├── 03b_Q2_split_experiments.ipynb # Q2: later races of the same season
 │   ├── 04_Q3_race_winner.ipynb     # Q3: predict the race winner
 │   ├── 05_Q4_radio.ipynb           # Q4: team radio orders and voice stress
+│   ├── 06_check_reproduction.ipynb # Compare data/processed with our reference outputs
 │   ├── snapshot_revision.txt       # The one place the data revision is written
 │   ├── check/                      # Evidence notebooks, outside the run order
 │   │   ├── corner_telemetry.ipynb    # Tests of src/corners.py
