@@ -139,29 +139,33 @@ We cut 251 race and qualifying sessions from 2021 to 2026. Ten more were wet and
 
 **Yes, far better than chance, but much of what the best model recognises is the car.**
 
-**Approach.** We hide the driver’s name and ask three methods to pick from the drivers with enough earlier laps at that track, about 24 on average. All learn from 2021 to 2024 and are scored on the same 13,755 laps from 2025. Together they show whether four numbers per corner are enough, or whether the whole lap is needed.
+**Approach.** We hide the driver’s name and ask five methods to pick from the drivers with enough earlier laps at that track, about 24 on average. All learn from 2021 to 2024 and are scored on 2025 laps. Together they show whether four numbers per corner are enough, or whether the whole lap is needed.
 
 - **Closest profile** compares the lap’s corner habits with each driver’s average and picks the nearest.
-- **XGBoost** learns many small decision trees from the same habits, with one model per track.
+- **Logistic regression, random forest and XGBoost** learn from the same four habits, with one model per track. The first draws straight boundaries between drivers, and the other two combine many decision trees.
 - **1D CNN** is a neural network that reads the whole lap as five signals: speed, throttle, brake, gear and engine speed.
 
-**Results.** The CNN was the best method at all 23 test tracks (Figure 4). When we shuffled the drivers’ names in training it fell to chance, so it learned from real labels.
+**Results.** The CNN was the best method at all 23 test tracks. Among the methods that use the four habits, the simplest model, logistic regression, did as well as random forest. When we shuffled the drivers’ names in training, the CNN fell to chance, so it learned from real labels.
 
 | Method | Correct driver | Correct driver in top 3 |
 | --- | --- | --- |
 | 1D CNN | 59.0% | 81.6% |
+| Logistic regression* | 33.2% | 57.8% |
+| Random forest* | 33.0% | 56.4% |
 | Closest profile | 28.7% | 50.0% |
 | XGBoost | 28.3% | 52.9% |
 | 1D CNN trained on shuffled names | 4.3% | 14.8% |
 | Random guess | 4.2% | 12.6% |
 
+\* Scored on 13,785 laps. The other rows use the 13,755 of these laps that the CNN could also read.
+
 ![Bar chart of driver identification accuracy by method](figures/q2_cnn_comparison.png "10.5cm")
 
-*Figure 4. Share of 2025 laps where the correct driver was the first choice (dark) or in the top three (light).*
+*Figure 4. Share of 2025 laps where the correct driver was the first choice (dark) or in the top three (light), for the methods scored on the same 13,755 laps.*
 
 **Driver or car?** We split the 2025 laps by whether the driver had raced for that team before. The CNN named 75.9% of laps for the 11 drivers in a known team, but only 27.5% for the 6 in a new team. Hamilton is the clearest case: in his first Ferrari season, 75% of his laps were named as Sainz, who drove that Ferrari before him. Hülkenberg is the exception, at 90% after moving to Sauber.
 
-**Within one season.** We also trained a similar network on the early races of 2023, 2024 and 2025 and tested it on the last eight rounds of each. It named the driver on 76.7% of laps and chose correctly between two teammates 87.0% of the time (chance is 50%). Cars barely change within a season, so 76.7% should not be compared directly with 59.0%. The teammate result is the stronger sign of real driving differences.
+**Within one season.** We also trained a similar network on the early races of 2023, 2024 and 2025 and tested it on the last eight rounds of each. It named the driver on 74.4% of laps and chose correctly between two teammates 87.3% of the time (chance is 50%). Cars barely change within a season, so 74.4% should not be compared directly with 59.0%. The teammate result is the stronger sign of real driving differences.
 
 **Discussion.** The full lap holds far more information than four numbers per corner, but it also describes the car. The honest reading is that our model recognises **a driver in a car**. A network trained again gives 57.3% to 62.1% over five random seeds, so differences of a few points mean nothing.
 
@@ -258,7 +262,7 @@ Package versions, the data version and random seeds are fixed. Training the neur
 | Data collection | Combined public sources, 2020 to 2026 | Sources change, so record the source |
 | Cleaning | Kept clean dry laps, cut them into corners | An empty value is safer than a guess |
 | Exploration | Studied pace, grid, tyres and radio | The grid gave us the baseline to beat |
-| Modelling | Teammate tests, three identification models, winner models, radio tests | Check what a good model has learned |
+| Modelling | Teammate tests, five identification models, winner models, radio tests | Check what a good model has learned |
 | Communication | Charts with intervals, plain-language takeaways | Uncertainty changed our conclusions |
 | Deployment | Notebook pilot with fixed data and versions | Private inputs limit who can run it |
 
@@ -270,7 +274,7 @@ Package versions, the data version and random seeds are fixed. Training the neur
 
 | Member | Student ID | Main work | Reviews |
 | --- | --- | --- | --- |
-| Le Huy Tam (leader) | V202502500 | Project setup and proposal. Q2 with the closest-profile and XGBoost methods. Repository structure and merges | Exploration, Q1, Q3 and the report |
+| Le Huy Tam (leader) | V202502500 | Project setup and proposal. Q2 with the four corner-habit methods. Repository structure and merges | Exploration, Q1, Q3 and the report |
 | Nguyen Hong Khanh | V202502310 | Data collection and cleaning pipeline. Corner files. Exploratory analysis. Q4 radio. Dashboard | Q1, Q2 and Q4 labels |
 | Nguyen The Minh Duc | V202502045 | Q1 teammate analysis. Presentation slides | Exploratory analysis |
 | Do Viet Phuong | V202502638 | Q2 neural network. Within-season experiment, podium simulation and replay tool | Slides |
