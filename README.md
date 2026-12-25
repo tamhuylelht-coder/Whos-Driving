@@ -16,7 +16,15 @@ Comparing teammates reduces differences between cars. Setup, traffic and strateg
 ## 2 - Install
 
 - Use Python 3.13, with about 5.13 GB (decimal, 4.78 GiB as Windows shows it) of free space for the data release, plus space for the environment and outputs
-- Request access to the [cleaned dataset](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
+- Request access to the [cleaned dataset](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) and sign in once before the first download
+- The data is in 3 Hugging Face datasets - the notebooks download only the first one
+
+| Dataset | What it holds | Access |
+|---|---|---|
+| [Cleaned](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned) | Tables, telemetry and corner files that the notebooks read | Public page, access on request |
+| [Raw](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw) | Files as collected, before cleaning, without audio | Private, team only |
+| [Raw-Audio](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio) | Team radio MP3 files and order labels, for Q4 | Private, team only |
+
 - Use a private read token in the login prompt only - skip login if every input already matches the inventory
 
 ```powershell
@@ -210,7 +218,7 @@ No single source covers every season, so the release combines several public one
 | Published team radio (OpenF1 and Hugging Face) | 2020 to 2026 | Audio clips and transcripts |
 | [FIA documents](https://www.fia.com) | 2024 to 2026 | Declared car upgrades |
 
-- **Team release:** [Who's Driving F1 Dataset, Cleaned](https://huggingface.co/datasets/khnhnghyn/Whos-Driving-F1-Dataset-Cleaned), pinned to revision `18b9f566daff499adf7b0a60e1296fafbdae26f5` (gated, so request access). It holds 423,923 laps, and notebook 00a checks all 1,032 input files against a stored SHA-256 fingerprint
+- **Team release:** [Who's Driving F1 Dataset, Cleaned](https://huggingface.co/datasets/maxVinstappen/Whos-Driving-F1-Dataset-Cleaned), pinned to revision `18b9f566daff499adf7b0a60e1296fafbdae26f5` (gated, so request access). It holds 423,923 laps, and notebook 00a checks all 1,032 input files against a stored SHA-256 fingerprint
 - **Radio audio:** kept in a separate private repository (`maxVinstappen/Whos-Driving-F1-Dataset-Raw-Audio`) and not part of the release
 - **Labels:** `labels/radio_labels.csv` is in this repository
 - See [data access and verification](data/README.md) for recovery steps and known exclusions
